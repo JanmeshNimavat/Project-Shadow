@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { useThreats } from '../../../hooks/useThreats';
+import { formatDateOnly, formatDateTime, getTzShortLabel } from '../../../lib/datetime';
 
 type IntelItem = {
   id: string;
@@ -22,7 +23,7 @@ type IntelResponse = {
 };
 
 export default function IntelligencePage() {
-  const { threats } = useThreats();
+  const { threats, clockSettings } = useThreats();
   const [data, setData] = useState<IntelResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -132,7 +133,8 @@ export default function IntelligencePage() {
           </span>
           {data?.fetchedAt && (
             <span className="text-[10px] font-mono text-[#7E8B9B] tabular">
-              SYNCED: {new Date(data.fetchedAt).toISOString().replace('T', ' ').slice(0, 19)} UTC
+              SYNCED: {formatDateTime(data.fetchedAt, clockSettings)}{' '}
+              {getTzShortLabel(new Date(data.fetchedAt), clockSettings.timezone)}
             </span>
           )}
         </div>
@@ -166,7 +168,7 @@ export default function IntelligencePage() {
                       {item.source}
                     </span>
                     <span className="text-[10px] font-mono text-[#7E8B9B] tabular">
-                      {new Date(item.publishedAt).toISOString().slice(0, 10)}
+                      {formatDateOnly(item.publishedAt, clockSettings)}
                     </span>
                   </div>
                   <h2 className="text-sm font-semibold text-white group-hover:text-[#4589FF] transition-colors">

@@ -9,6 +9,7 @@ import {
   type CustodyAction,
 } from '@repo/shared';
 import { useThreats } from '../../../hooks/useThreats';
+import { formatDateTime, getTzShortLabel } from '../../../lib/datetime';
 
 const CUSTODY_ACTIONS: CustodyAction[] = [
   'Verified',
@@ -18,7 +19,7 @@ const CUSTODY_ACTIONS: CustodyAction[] = [
 ];
 
 export default function EvidencePage() {
-  const { threats, addThreat, addEvidenceToCase, appendCustodyLog } = useThreats();
+  const { threats, clockSettings, addThreat, addEvidenceToCase, appendCustodyLog } = useThreats();
   const [selectedCaseId, setSelectedCaseId] = useState<string>('');
   const [verifyResults, setVerifyResults] = useState<
     Record<string, { valid: boolean; message: string }>
@@ -277,7 +278,8 @@ export default function EvidencePage() {
                         <div className="flex justify-between text-[10px] font-mono">
                           <span className="text-[#4589FF] font-semibold uppercase">{event.action}</span>
                           <span className="text-[#6A788A] tabular">
-                            {new Date(event.timestamp).toISOString().replace('T', ' ').slice(0, 19)}Z
+                            {formatDateTime(event.timestamp, clockSettings)}{' '}
+                            {getTzShortLabel(new Date(event.timestamp), clockSettings.timezone)}
                           </span>
                         </div>
                         <p className="text-xs text-[#E6EBF1]">{event.note || event.action}</p>

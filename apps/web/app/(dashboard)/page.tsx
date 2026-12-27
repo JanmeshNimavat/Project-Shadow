@@ -12,10 +12,19 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { toast } from 'sonner';
+import {
+  formatDateTime,
+  formatDayKey,
+  getTzShortLabel,
+  zonedWallTimeToIso,
+  getWallParts,
+} from '../../lib/datetime';
+import { useClock } from '../../hooks/useClock';
 import { useThreats } from '../../hooks/useThreats';
 
 export default function Dashboard() {
   const { threats, preferences, simulateAttack } = useThreats();
+  const { mounted, now, clockSettings, resolvedZone } = useClock();
 
   const visibleThreats = useMemo(
     () =>
@@ -26,13 +35,16 @@ export default function Dashboard() {
   );
 
   const metrics = useMemo(() => {
-    const now = Date.now();
+    const refMs = now ? now.getTime() : Date.now();
     const dayMs = 24 * 60 * 60 * 1000;
     const last24h = visibleThreats.filter(
-      (t) => now - new Date(t.timestamp).getTime() <= dayMs,
+      (t) => {
+        const diff = refMs - new Date(t.timestamp).getTime();
+        return diff >= 0 && diff <= dayMs;
+      },
     ).length;
     const prev24h = visibleThreats.filter((t) => {
-      const age = now - new Date(t.timestamp).getTime();
+      const age = refMs - new Date(t.timestamp).getTime();
       return age > dayMs && age <= dayMs * 2;
     }).length;
     const deltaPct =
@@ -60,17 +72,26 @@ export default function Dashboard() {
       ).length,
       uniqueIocs: new Set(visibleThreats.flatMap((t) => t.indicators)).size,
     };
-  }, [visibleThreats]);
+  }, [visibleThreats, now]);
 
   const trendData = useMemo(() => {
+    const refDate = now ?? new Date();
+    const refWall = getWallParts(refDate, resolvedZone);
     const data = [];
     for (let i = 6; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      const dayLabel = d.toISOString().slice(5, 10);
-      const dayString = d.toISOString().slice(0, 10);
-      const dayThreats = visibleThreats.filter((t) =>
-        t.timestamp.startsWith(dayString),
+      const middayIso = zonedWallTimeToIso(
+        refWall.year,
+        refWall.month,
+        refWall.day - i,
+        12,
+        0,
+        0,
+        resolvedZone,
+      );
+      const dayKey = formatDayKey(middayIso, resolvedZone);
+      const dayLabel = dayKey.slice(5, 10);
+      const dayThreats = visibleThreats.filter(
+        (t) => formatDayKey(t.timestamp, resolvedZone) === dayKey,
       );
       data.push({
         day: dayLabel,
@@ -80,7 +101,9 @@ export default function Dashboard() {
       });
     }
     return data;
-  }, [visibleThreats]);
+  }, [visibleThreats, now, resolvedZone]);
+
+  const activeTzLabel = mounted && now ? getTzShortLabel(now, resolvedZone) : 'UTC';
 
   const topIndicators = useMemo(() => {
     const counts = new Map<string, number>();
@@ -398,7 +421,7 @@ export default function Dashboard() {
                   <th className="px-3 py-2 font-semibold">Severity</th>
                   <th className="px-3 py-2 font-semibold">Threat Vector</th>
                   <th className="px-3 py-2 font-semibold">Status</th>
-                  <th className="px-3 py-2 font-semibold">UTC Time</th>
+                  <th className="px-3 py-2 font-semibold">Timestamp ({activeTzLabel})</th>
                   <th className="px-3 py-2 font-semibold text-right no-print">Action</th>
                 </tr>
               </thead>
@@ -429,7 +452,7 @@ export default function Dashboard() {
                       {threat.status.toUpperCase()}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap font-mono text-[11px] text-[#7E8B9B] tabular">
-                      {new Date(threat.timestamp).toISOString().replace('T', ' ').slice(0, 19)}
+                      {formatDateTime(threat.timestamp, clockSettings)}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap text-right no-print">
                       <Link

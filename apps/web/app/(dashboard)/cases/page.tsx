@@ -12,6 +12,8 @@ import {
 } from '@repo/shared';
 import { useThreats } from '../../../hooks/useThreats';
 import { exportThreatsCsv, exportThreatsJson } from '../../../lib/export';
+import { formatDateTime, getTzShortLabel } from '../../../lib/datetime';
+import { DateTimeTimezonePicker } from '../../../components/DateTimeTimezonePicker';
 
 const STATUSES: CaseStatus[] = ['Open', 'Investigating', 'Contained', 'Closed'];
 const SEVERITIES: ThreatClassification[] = ['Malicious', 'Suspicious', 'Benign'];
@@ -28,6 +30,7 @@ function CasesContent() {
   const searchParams = useSearchParams();
   const {
     threats,
+    clockSettings,
     addThreat,
     updateCaseStatus,
     assignCase,
@@ -48,6 +51,11 @@ function CasesContent() {
   const [newSeverity, setNewSeverity] = useState<ThreatClassification>('Suspicious');
   const [newAssignee, setNewAssignee] = useState('');
   const [newDetails, setNewDetails] = useState('');
+  const [useCustomIncidentTime, setUseCustomIncidentTime] = useState(false);
+  const [incidentTimeVal, setIncidentTimeVal] = useState(() => ({
+    iso: new Date().toISOString(),
+    timezone: clockSettings.timezone,
+  }));
 
   const [noteInput, setNoteInput] = useState('');
   const [assigneeDraft, setAssigneeDraft] = useState('');
@@ -124,11 +132,13 @@ function CasesContent() {
       assignee: newAssignee.trim() || 'Unassigned',
       rawArtifact: newDetails.trim() || newTitle.trim(),
       analysisSource: 'manual-entry',
+      timestamp: useCustomIncidentTime ? incidentTimeVal.iso : undefined,
     });
     setShowNewModal(false);
     setNewTitle('');
     setNewAssignee('');
     setNewDetails('');
+    setUseCustomIncidentTime(false);
     setSelectedId(created.id);
     toast.success(`Created case ${created.id}`);
   };
@@ -175,7 +185,13 @@ function CasesContent() {
           </button>
           <button
             type="button"
-            onClick={() => setShowNewModal(true)}
+            onClick={() => {
+              setIncidentTimeVal({
+                iso: new Date().toISOString(),
+                timezone: clockSettings.timezone,
+              });
+              setShowNewModal(true);
+            }}
             className="h-8 px-3.5 bg-[#0F62FE] hover:bg-[#0353E9] text-white text-[11px] font-mono font-semibold uppercase tracking-[0.06em] rounded-[2px]"
           >
             + New Case File
@@ -415,7 +431,10 @@ function CasesContent() {
                     <div key={n.id} className="p-2.5 bg-[#12171F] border border-[#26303D] text-xs">
                       <div className="flex justify-between text-[10px] font-mono text-[#7E8B9B] mb-1">
                         <span className="text-[#D0D8E2]">{n.author}</span>
-                        <span>{new Date(n.timestamp).toISOString().replace('T', ' ').slice(0, 19)} UTC</span>
+                        <span>
+                          {formatDateTime(n.timestamp, clockSettings)}{' '}
+                          {getTzShortLabel(new Date(n.timestamp), clockSettings.timezone)}
+                        </span>
                       </div>
                       <p className="text-[#C2CCD8]">{n.text}</p>
                     </div>
@@ -507,7 +526,7 @@ function CasesContent() {
           <form
             onSubmit={(e) => void handleCreateCase(e)}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg bg-[#0E131A] border border-[#384658] flex flex-col"
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-[#0E131A] border border-[#384658] flex flex-col"
           >
             <div className="px-5 py-3 bg-[#181F29] border-b border-[#26303D] flex justify-between items-center">
               <h2 className="text-xs font-mono font-semibold uppercase tracking-[0.08em] text-white">
@@ -568,6 +587,33 @@ function CasesContent() {
                   placeholder="Optional (defaults to Unassigned)"
                   className="w-full h-9 bg-[#0B0F14] border border-[#26303D] px-3 text-xs font-mono text-white"
                 />
+              </div>
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="soc-label">Incident Date, Time &amp; Timezone</label>
+                  <button
+                    type="button"
+                    onClick={() => setUseCustomIncidentTime((v) => !v)}
+                    className={`px-2 py-0.5 text-[9px] font-mono uppercase border ${
+                      useCustomIncidentTime
+                        ? 'bg-[#0F62FE]/20 border-[#0F62FE] text-[#4589FF]'
+                        : 'bg-[#12171F] border-[#384658] text-[#9AA6B5]'
+                    }`}
+                  >
+                    {useCustomIncidentTime ? 'Custom Selected' : 'Now (Click to Pick)'}
+                  </button>
+                </div>
+                {useCustomIncidentTime && (
+                  <div className="p-2.5 bg-[#12171F] border border-[#26303D]">
+                    <DateTimeTimezonePicker
+                      value={incidentTimeVal}
+                      onChange={setIncidentTimeVal}
+                      hour12={clockSettings.hour12}
+                      dateFormat={clockSettings.dateFormat}
+                      compact
+                    />
+                  </div>
+                )}
               </div>
               <div>
                 <label className="soc-label block mb-1">Evidence Payload (Auto SHA-256 + IOC Extract)</label>

@@ -17,11 +17,16 @@ import {
   type ThreatClassification,
   type ThreatRecord,
 } from '@repo/shared';
+import {
+  DEFAULT_CLOCK_SETTINGS,
+  type ClockSettings,
+} from '../lib/datetime';
 
 export type {
   AnalysisSource,
   CaseNote,
   CaseStatus,
+  ClockSettings,
   CustodyAction,
   CustodyEvent,
   EvidenceArtifact,
@@ -54,11 +59,14 @@ export type AddThreatInput = {
   fileName?: string;
   mimeType?: string;
   sizeBytes?: number;
+  /** Optional historical occurrence timestamp (ISO UTC string). Defaults to current time. */
+  timestamp?: string;
 };
 
 interface ThreatState {
   threats: ThreatRecord[];
   preferences: AppPreferences;
+  clockSettings: ClockSettings;
   addThreat: (input: AddThreatInput) => Promise<ThreatRecord>;
   updateCaseStatus: (caseId: string, status: CaseStatus, actor?: string) => Promise<void>;
   assignCase: (caseId: string, assignee: string, actor?: string) => Promise<void>;
@@ -77,6 +85,8 @@ interface ThreatState {
   ) => Promise<void>;
   importThreats: (records: ThreatRecord[], mode: 'merge' | 'replace') => number;
   updatePreferences: (patch: Partial<AppPreferences>) => void;
+  setClockSettings: (patch: Partial<ClockSettings>) => void;
+  resetClockSettings: () => void;
   clearThreats: () => void;
   simulateAttack: () => Promise<void>;
 }
@@ -132,7 +142,11 @@ function makeEvidenceId(): string {
 }
 
 async function buildInitialRecord(input: AddThreatInput): Promise<ThreatRecord> {
-  const timestamp = new Date().toISOString();
+  const parsedCustom = input.timestamp ? new Date(input.timestamp) : null;
+  const timestamp =
+    parsedCustom && !Number.isNaN(parsedCustom.getTime())
+      ? parsedCustom.toISOString()
+      : new Date().toISOString();
   const id = createCaseId(new Date(timestamp));
   const actor = input.actor ?? 'SOC Analyst';
   const artifactBody = input.rawArtifact ?? input.analysis;
@@ -199,6 +213,7 @@ export const useThreats = create<ThreatState>()(
     (set, get) => ({
       threats: [],
       preferences: DEFAULT_PREFERENCES,
+      clockSettings: DEFAULT_CLOCK_SETTINGS,
 
       addThreat: async (input) => {
         const defaultAssignee = get().preferences.defaultAssignee;
@@ -380,6 +395,14 @@ export const useThreats = create<ThreatState>()(
           preferences: { ...state.preferences, ...patch },
         })),
 
+      setClockSettings: (patch) =>
+        set((state) => ({
+          clockSettings: { ...state.clockSettings, ...patch },
+        })),
+
+      resetClockSettings: () =>
+        set({ clockSettings: DEFAULT_CLOCK_SETTINGS }),
+
       clearThreats: () => set({ threats: [] }),
 
       simulateAttack: async () => {
@@ -444,11 +467,15 @@ export const useThreats = create<ThreatState>()(
     }),
     {
       name: 'aegis_threats',
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => localStorage),
       migrate: (persisted: unknown) => {
         if (!persisted || typeof persisted !== 'object') {
-          return { threats: [], preferences: DEFAULT_PREFERENCES };
+          return {
+            threats: [],
+            preferences: DEFAULT_PREFERENCES,
+            clockSettings: DEFAULT_CLOCK_SETTINGS,
+          };
         }
         const state = persisted as Partial<ThreatState>;
         const threats = Array.isArray(state.threats)
@@ -457,6 +484,7 @@ export const useThreats = create<ThreatState>()(
         return {
           threats,
           preferences: { ...DEFAULT_PREFERENCES, ...(state.preferences ?? {}) },
+          clockSettings: { ...DEFAULT_CLOCK_SETTINGS, ...(state.clockSettings ?? {}) },
         };
       },
     },

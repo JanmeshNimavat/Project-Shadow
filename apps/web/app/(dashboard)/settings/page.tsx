@@ -4,11 +4,16 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ThreatBackupSchema } from '@repo/shared';
 import { useThreats } from '../../../hooks/useThreats';
+import { useClock } from '../../../hooks/useClock';
+import { formatDateTime, getUtcOffsetLabel } from '../../../lib/datetime';
 import { exportThreatsCsv, exportThreatsJson } from '../../../lib/export';
+import { DateTimeTimezoneModal } from '../../../components/DateTimeTimezoneModal';
 
 export default function SettingsPage() {
   const { threats, preferences, updatePreferences, importThreats, clearThreats } = useThreats();
+  const { mounted, now, clockSettings, resolvedZone } = useClock();
   const [confirmPurge, setConfirmPurge] = useState(false);
+  const [clockModalOpen, setClockModalOpen] = useState(false);
   const [assigneeInput, setAssigneeInput] = useState(preferences.defaultAssignee);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -135,6 +140,40 @@ export default function SettingsPage() {
           </div>
         </div>
       </section>
+
+      {/* Date, Time & Timezone */}
+      <section className="soc-panel overflow-hidden">
+        <div className="h-9 px-4 border-b border-[#26303D] bg-[#181F29] flex items-center justify-between">
+          <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-[#E6EBF1]">
+            Date, Time &amp; Timezone
+          </h2>
+          <span className="text-[10px] font-mono text-[#08BDBA]">
+            {mounted ? (clockSettings.timeMode === 'custom' ? 'CUSTOM CLOCK' : 'AUTO LIVE') : 'SYNC...'}
+          </span>
+        </div>
+        <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <p className="text-sm font-mono font-semibold text-white tabular">
+              {mounted && now
+                ? `${formatDateTime(now, clockSettings)} (${getUtcOffsetLabel(now, resolvedZone)})`
+                : 'Loading clock...'}
+            </p>
+            <p className="text-[11px] font-mono text-[#7E8B9B]">
+              ZONE: {resolvedZone} · FORMAT: {clockSettings.dateFormat} ·{' '}
+              {clockSettings.hour12 ? '12-HOUR' : '24-HOUR'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setClockModalOpen(true)}
+            className="h-8 px-3.5 bg-[#0F62FE] hover:bg-[#0353E9] text-white text-[11px] font-mono uppercase font-semibold rounded-[2px] shrink-0"
+          >
+            Configure Date &amp; Time
+          </button>
+        </div>
+      </section>
+
+      <DateTimeTimezoneModal open={clockModalOpen} onClose={() => setClockModalOpen(false)} />
 
       {/* Backup & Portability */}
       <section className="soc-panel overflow-hidden">
