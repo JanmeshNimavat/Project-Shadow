@@ -1,121 +1,245 @@
 "use client";
 
-import { useState } from 'react';
-import { UserButton, useAuth } from "@clerk/nextjs";
-import Link from "next/link";
-import { useThreats } from '../hooks/useThreats';
+import { useState, useRef, useEffect } from 'react';
+import { UserButton, useAuth } from '@clerk/nextjs';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import { useThreats } from '../hooks/useThreats';
+import { exportThreatsCsv, exportThreatsJson, printDashboardReport } from '../lib/export';
+
+const ROUTE_TITLES: Record<string, { section: string; label: string }> = {
+  '/': { section: 'OPERATIONS', label: 'COMMAND OVERVIEW' },
+  '/cases': { section: 'OPERATIONS', label: 'INCIDENT QUEUE' },
+  '/analyzer': { section: 'INVESTIGATION', label: 'ARTIFACT ANALYZER' },
+  '/evidence': { section: 'INVESTIGATION', label: 'EVIDENCE VAULT' },
+  '/intelligence': { section: 'INVESTIGATION', label: 'THREAT ADVISORIES' },
+  '/docs': { section: 'SYSTEM', label: 'TECHNICAL MANUAL' },
+  '/settings': { section: 'SYSTEM', label: 'CONFIGURATION' },
+};
 
 export function Topnav() {
   const { userId } = useAuth();
-  const [showNotifications, setShowNotifications] = useState(false);
+  const pathname = usePathname();
+  const router = useRouter();
   const { threats } = useThreats();
-  
-  const recentAlerts = threats.slice(0, 5);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [showExportMenu, setShowExportMenu] = useState(false);
+  const [searchValue, setSearchValue] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
 
-  const handleExport = () => {
-    toast.promise(
-      new Promise((resolve) => setTimeout(resolve, 2000)),
-      {
-        loading: 'Generating SOC compliance report...',
-        success: 'Report exported to secure cold storage.',
-        error: 'Failed to generate report.',
+  const routeInfo = ROUTE_TITLES[pathname] ?? { section: 'WORKSPACE', label: 'CONSOLE' };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (
+        e.key === '/' &&
+        document.activeElement?.tagName !== 'INPUT' &&
+        document.activeElement?.tagName !== 'TEXTAREA' &&
+        document.activeElement?.tagName !== 'SELECT'
+      ) {
+        e.preventDefault();
+        searchRef.current?.focus();
+      } else if (e.key === 'Escape') {
+        setShowNotifications(false);
+        setShowExportMenu(false);
       }
-    );
-  };
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const unresolvedAlerts = threats
+    .filter(
+      (t) =>
+        (t.classification === 'Malicious' || t.classification === 'Suspicious') &&
+        t.status !== 'Closed',
+    )
+    .slice(0, 6);
 
   const handleSearch = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
-      toast.info(`Searching database for: ${e.currentTarget.value}`, {
-        description: 'Initiating deep database query across all records.'
-      });
-      e.currentTarget.value = '';
+      const q = searchValue.trim();
+      setSearchValue('');
+      router.push(q ? `/cases?q=${encodeURIComponent(q)}` : '/cases');
     }
   };
 
   return (
-    <header className="h-16 flex items-center justify-between px-4 md:px-8 bg-transparent z-50 relative border-b border-border/30">
-      <div className="flex-1 flex items-center gap-4">
-        {/* Mobile Logo */}
-        <div className="md:hidden font-display font-bold text-white flex items-center gap-2">
-          <div className="w-6 h-6 rounded-md bg-gradient-to-br from-accent-blue to-accent-purple flex items-center justify-center">
-            <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+    <header className="h-12 flex items-center justify-between px-4 md:px-6 bg-[#0E131A] border-b border-[#26303D] z-40 relative shrink-0 no-print">
+      {/* Left: Mobile Brand or Desktop Breadcrumb */}
+      <div className="flex items-center gap-4 min-w-0 flex-1">
+        <Link href="/" className="md:hidden flex items-center gap-2 shrink-0">
+          <div className="w-6 h-6 bg-[#0F62FE] rounded-[2px] flex items-center justify-center">
+            <svg className="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 3l7 3v5c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6l7-3z" />
             </svg>
           </div>
-          Aegis
+          <span className="text-xs font-bold tracking-[0.14em] text-white">AEGIS</span>
+        </Link>
+
+        <div className="hidden lg:flex items-center gap-2 text-[11px] font-mono tracking-[0.06em] shrink-0">
+          <span className="text-[#5C6A7B]">{routeInfo.section}</span>
+          <span className="text-[#384658]">/</span>
+          <span className="text-[#E6EBF1] font-semibold">{routeInfo.label}</span>
         </div>
-        
-        <div className="relative w-full max-w-md hidden sm:block">
-          <svg className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+
+        {/* Global Search Input */}
+        <div className="relative w-full max-w-sm hidden sm:block lg:ml-4">
+          <svg className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[#6A788A]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
-          <input 
-            type="text" 
-            placeholder="Search cases... (Press Enter)" 
+          <input
+            ref={searchRef}
+            type="text"
+            value={searchValue}
+            onChange={(e) => setSearchValue(e.target.value)}
             onKeyDown={handleSearch}
-            className="w-full bg-primary-800/50 border border-border/50 text-sm text-gray-200 rounded-lg pl-10 pr-4 py-2 focus:outline-none focus:ring-1 focus:ring-accent-blue/50 focus:border-accent-blue/50 transition-all placeholder:text-gray-500 shadow-sm font-mono"
+            placeholder="Query Case ID, IP, domain, CVE, hash..."
+            className="w-full h-8 bg-[#0B0F14] border border-[#26303D] text-xs font-mono text-[#E6EBF1] rounded-[2px] pl-8 pr-8 focus:outline-none focus:border-[#0F62FE] placeholder:text-[#5C6A7B]"
           />
+          <kbd className="hidden md:inline-flex items-center justify-center absolute right-2 top-1/2 -translate-y-1/2 h-4 px-1 text-[9px] font-mono text-[#6A788A] border border-[#26303D] bg-[#12171F]">
+            /
+          </kbd>
         </div>
       </div>
-      <div className="flex items-center gap-2 md:gap-4">
+
+      {/* Right controls */}
+      <div className="flex items-center gap-2 shrink-0">
+        {/* Alert queue bell */}
         <div className="relative">
-          <button onClick={() => setShowNotifications(!showNotifications)} className="p-2 text-gray-400 hover:text-white transition-colors relative">
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <button
+            type="button"
+            aria-label="Open alert queue"
+            onClick={() => {
+              setShowNotifications((v) => !v);
+              setShowExportMenu(false);
+            }}
+            className="h-8 px-2.5 flex items-center gap-1.5 border border-[#26303D] bg-[#12171F] hover:bg-[#181F29] text-[#A8B3C2] hover:text-white rounded-[2px] transition-colors"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
             </svg>
-            {recentAlerts.length > 0 && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-accent-red rounded-full animate-pulse shadow-[0_0_8px_rgba(239,83,80,0.8)]"></span>
-            )}
+            <span className={`text-[10px] font-mono tabular font-semibold ${unresolvedAlerts.length > 0 ? 'text-[#FA4D56]' : 'text-[#7E8B9B]'}`}>
+              {unresolvedAlerts.length}
+            </span>
           </button>
-          
+
           {showNotifications && (
-            <div className="absolute right-0 mt-2 w-[300px] md:w-80 bg-primary-800 border border-border rounded-xl shadow-2xl py-2 z-50 animate-in fade-in slide-in-from-top-4 duration-200">
-              <div className="px-4 py-2 border-b border-border">
-                <h3 className="text-sm font-semibold text-white">System Alerts</h3>
+            <div className="absolute right-0 mt-1.5 w-[300px] md:w-80 bg-[#12171F] border border-[#384658] rounded-[2px] shadow-2xl z-50">
+              <div className="px-3 py-2 border-b border-[#26303D] bg-[#181F29] flex items-center justify-between">
+                <span className="text-[10px] font-mono uppercase tracking-[0.08em] font-semibold text-[#E6EBF1]">
+                  Active Offense Alerts
+                </span>
+                <span className="text-[10px] font-mono text-[#7E8B9B] tabular">
+                  {unresolvedAlerts.length} OPEN
+                </span>
               </div>
-              <div className="max-h-64 overflow-y-auto">
-                {recentAlerts.length === 0 ? (
-                  <div className="px-4 py-4 text-center text-sm text-gray-500">
-                    No new alerts
+              <div className="max-h-72 overflow-y-auto divide-y divide-[#1C2430]">
+                {unresolvedAlerts.length === 0 ? (
+                  <div className="px-3 py-6 text-center text-xs text-[#7E8B9B]">
+                    Zero unresolved Malicious/Suspicious alerts.
                   </div>
                 ) : (
-                  recentAlerts.map(alert => (
-                    <div key={alert.id} className="px-4 py-3 hover:bg-white/5 transition-colors cursor-pointer border-b border-border/50 last:border-0" onClick={() => {
-                        toast.info(`Investigating Alert: ${alert.id}`);
+                  unresolvedAlerts.map((alert) => (
+                    <button
+                      type="button"
+                      key={alert.id}
+                      onClick={() => {
                         setShowNotifications(false);
-                    }}>
-                      <div className="flex items-start gap-3">
-                        <div className={`w-2 h-2 rounded-full mt-1.5 ${
-                          alert.classification === 'Malicious' ? 'bg-[#EF5350]' :
-                          alert.classification === 'Suspicious' ? 'bg-[#F59E0B]' :
-                          'bg-[#10B981]'
-                        }`}></div>
-                        <div>
-                          <p className="text-sm text-white font-medium">{alert.threatType}</p>
-                          <p className="text-xs text-gray-400 mt-0.5 line-clamp-1">{alert.analysis}</p>
-                          <p className="text-[10px] text-gray-500 mt-1 uppercase font-mono">
-                            {new Date(alert.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                          </p>
-                        </div>
+                        router.push(`/cases?id=${encodeURIComponent(alert.id)}`);
+                      }}
+                      className="w-full text-left px-3 py-2.5 hover:bg-[#181F29] transition-colors flex items-start gap-2.5"
+                    >
+                      <span
+                        className={`w-1.5 h-8 shrink-0 mt-0.5 ${
+                          alert.classification === 'Malicious'
+                            ? 'bg-[#DA1E28]'
+                            : 'bg-[#FF832B]'
+                        }`}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs text-[#F4F6F8] font-medium truncate">
+                          {alert.threatType}
+                        </p>
+                        <p className="text-[10px] font-mono text-[#7E8B9B] mt-0.5">
+                          {alert.id} · {alert.classification.toUpperCase()} · {alert.status.toUpperCase()}
+                        </p>
                       </div>
-                    </div>
+                    </button>
                   ))
                 )}
               </div>
             </div>
           )}
         </div>
-        <button onClick={handleExport} className="hidden md:block bg-primary-800 hover:bg-primary-700 text-white text-xs font-bold px-4 py-2 rounded-md border border-border/50 transition-colors shadow-sm tracking-wider uppercase">
-          Export Log
-        </button>
-        <div className="pl-2 border-l border-border/50 flex items-center">
+
+        {/* Export Menu */}
+        <div className="relative hidden md:block">
+          <button
+            type="button"
+            onClick={() => {
+              setShowExportMenu((v) => !v);
+              setShowNotifications(false);
+            }}
+            className="h-8 px-3 border border-[#26303D] bg-[#12171F] hover:bg-[#181F29] text-[#E6EBF1] text-[11px] font-mono uppercase tracking-[0.06em] rounded-[2px] flex items-center gap-1.5 transition-colors"
+          >
+            Export
+            <svg className="w-3 h-3 text-[#7E8B9B]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+
+          {showExportMenu && (
+            <div className="absolute right-0 mt-1.5 w-48 bg-[#12171F] border border-[#384658] rounded-[2px] shadow-2xl py-1 z-50 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowExportMenu(false);
+                  if (threats.length === 0) {
+                    toast.error('No cases to export.');
+                    return;
+                  }
+                  exportThreatsCsv(threats);
+                  toast.success(`Exported ${threats.length} case(s) to CSV.`);
+                }}
+                className="w-full text-left px-3 py-2 text-[#D0D8E2] hover:bg-[#181F29] font-mono text-[11px]"
+              >
+                CSV Incident Ledger
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowExportMenu(false);
+                  exportThreatsJson(threats);
+                  toast.success('Exported JSON backup.');
+                }}
+                className="w-full text-left px-3 py-2 text-[#D0D8E2] hover:bg-[#181F29] font-mono text-[11px]"
+              >
+                JSON Workspace Backup
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowExportMenu(false);
+                  printDashboardReport();
+                }}
+                className="w-full text-left px-3 py-2 text-[#D0D8E2] hover:bg-[#181F29] font-mono text-[11px]"
+              >
+                Print / Save PDF
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Auth control */}
+        <div className="pl-2 ml-1 border-l border-[#26303D] flex items-center">
           {userId ? (
             <UserButton />
           ) : (
-            <Link 
-              href="/sign-in" 
-              className="bg-white text-black hover:bg-gray-100 text-xs md:text-sm font-medium px-3 py-1.5 md:px-4 md:py-2 rounded-lg transition-colors shadow-sm"
+            <Link
+              href="/sign-in"
+              className="h-8 px-3 bg-[#0F62FE] hover:bg-[#0353E9] text-white text-[11px] font-semibold uppercase tracking-[0.06em] rounded-[2px] flex items-center transition-colors"
             >
               Sign In
             </Link>

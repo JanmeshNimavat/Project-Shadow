@@ -1,99 +1,206 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import { useThreats } from '../../../hooks/useThreats';
+
+type IntelItem = {
+  id: string;
+  title: string;
+  link: string;
+  source: string;
+  publishedAt: string;
+  summary: string;
+  indicators: string[];
+};
+
+type IntelResponse = {
+  fetchedAt: string;
+  items: IntelItem[];
+  sources: { name: string; status: 'ok' | 'error'; count: number }[];
+  degraded: boolean;
+};
+
 export default function IntelligencePage() {
+  const { threats } = useThreats();
+  const [data, setData] = useState<IntelResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [filter, setFilter] = useState('');
+
+  const knownCaseIocs = useMemo(() => {
+    const set = new Set<string>();
+    for (const t of threats) {
+      for (const ioc of t.indicators) {
+        set.add(ioc.toLowerCase());
+      }
+    }
+    return set;
+  }, [threats]);
+
+  const fetchFeed = useCallback(async (force = false) => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetch(`/api/intel${force ? '?refresh=1' : ''}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = (await res.json()) as IntelResponse;
+      setData(json);
+      if (force) toast.success(`Refreshed ${json.items.length} advisories.`);
+    } catch {
+      setError('Unable to reach live threat advisory feeds.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchFeed(false);
+  }, [fetchFeed]);
+
+  const filteredItems = useMemo(() => {
+    const items = data?.items ?? [];
+    const q = filter.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter(
+      (item) =>
+        item.title.toLowerCase().includes(q) ||
+        item.summary.toLowerCase().includes(q) ||
+        item.source.toLowerCase().includes(q) ||
+        item.indicators.some((i) => i.toLowerCase().includes(q)),
+    );
+  }, [data, filter]);
+
   return (
-    <div className="space-y-8 animate-in fade-in duration-500 pb-16">
-      <div className="flex justify-between items-end border-b border-border/50 pb-6">
+    <div className="space-y-4 pb-8">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-3 border-b border-[#26303D]">
         <div>
-          <h1 className="text-3xl font-display font-bold tracking-tight text-white mb-2 flex items-center gap-3">
-            <span className="relative flex h-3 w-3">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-red opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-3 w-3 bg-accent-red shadow-[0_0_8px_rgba(239,83,80,0.8)]"></span>
-            </span>
-            Threat Intelligence
+          <h1 className="text-lg font-semibold tracking-tight text-white">
+            Threat Intelligence Advisories
           </h1>
-          <p className="text-gray-400 text-sm">Live dark web reconnaissance and threat actor profiles.</p>
+          <p className="text-[11px] font-mono text-[#7E8B9B] mt-0.5">
+            FEEDS: CISA &amp; BLEEPINGCOMPUTER · AUTO-CORRELATED AGAINST {knownCaseIocs.size} WORKSPACE IOC(S)
+          </p>
         </div>
-        <button className="flex items-center gap-2 px-4 py-2 rounded-full bg-accent-red hover:bg-accent-red/90 text-white text-sm font-bold shadow-[0_0_15px_rgba(239,83,80,0.4)] transition-all">
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-          Force Scrape
+        <button
+          type="button"
+          onClick={() => void fetchFeed(true)}
+          disabled={loading}
+          className="h-8 px-3.5 bg-[#0F62FE] hover:bg-[#0353E9] disabled:opacity-50 text-white text-[11px] font-mono font-semibold uppercase tracking-[0.06em] rounded-[2px] self-start md:self-auto no-print"
+        >
+          {loading ? 'SYNCING...' : 'REFRESH FEEDS'}
         </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-primary-800/80 backdrop-blur-md rounded-2xl border border-border shadow-lg overflow-hidden flex flex-col">
-          <div className="p-6 border-b border-border/50 bg-white/[0.02] flex items-center gap-2">
-            <svg className="w-5 h-5 text-accent-red" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
-            </svg>
-            <h2 className="text-lg font-semibold text-white">Active Threat Actors</h2>
-          </div>
-          <div className="p-6 space-y-4 flex-1">
-            <div className="border border-border/50 bg-primary-900/50 rounded-xl p-4 hover:bg-white/[0.05] transition-colors cursor-pointer group">
-              <div className="flex justify-between items-start mb-2">
-                <span className="font-semibold text-white group-hover:text-accent-blue transition-colors">TA-993 (LockBit Affiliate)</span>
-                <span className="text-xs font-semibold uppercase tracking-wider border border-accent-red/30 bg-accent-red/10 text-accent-red px-2 py-0.5 rounded-full flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-accent-red"></span>
-                  High Risk
-                </span>
-              </div>
-              <p className="text-sm text-gray-400">Active on XSS forum. Associated with 3 active cases involving critical infrastructure.</p>
-            </div>
-            
-            <div className="border border-border/50 bg-primary-900/50 rounded-xl p-4 hover:bg-white/[0.05] transition-colors cursor-pointer group">
-              <div className="flex justify-between items-start mb-2">
-                <span className="font-semibold text-white group-hover:text-accent-blue transition-colors">TA-821 (Unknown)</span>
-                <span className="text-xs font-semibold uppercase tracking-wider border border-yellow-500/30 bg-yellow-500/10 text-yellow-500 px-2 py-0.5 rounded-full flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-yellow-500"></span>
-                  Medium Risk
-                </span>
-              </div>
-              <p className="text-sm text-gray-400">Monitoring new marketplace vendor profile selling stolen credentials.</p>
-            </div>
-          </div>
+      {/* Status + filter bar */}
+      <div className="soc-panel p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-3 text-[11px] font-mono">
+          {(data?.sources ?? []).map((src) => (
+            <span key={src.name} className="flex items-center gap-1.5 text-[#D0D8E2]">
+              <span
+                className={`w-2 h-2 ${
+                  src.status === 'ok' ? 'bg-[#24A148]' : 'bg-[#DA1E28]'
+                }`}
+              />
+              {src.name.toUpperCase()} ({src.count})
+            </span>
+          ))}
+          {!data && !loading && (
+            <span className="text-[#7E8B9B]">FEED TELEMETRY UNAVAILABLE</span>
+          )}
+        </div>
+        <input
+          type="text"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          placeholder="Filter CVE, vendor, IOC, keyword..."
+          className="w-full sm:w-64 h-8 bg-[#0B0F14] border border-[#26303D] px-3 text-xs font-mono text-white focus:outline-none focus:border-[#0F62FE]"
+        />
+      </div>
+
+      {error && (
+        <div className="p-3 bg-[#F1C21B]/10 border border-[#F1C21B]/30 text-[#F1C21B] text-xs font-mono">
+          DEGRADED: {error}
+        </div>
+      )}
+
+      {/* Advisory Table / Feed */}
+      <div className="soc-panel overflow-hidden">
+        <div className="h-9 px-4 border-b border-[#26303D] bg-[#181F29] flex items-center justify-between">
+          <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-[#E6EBF1]">
+            Advisory Stream ({filteredItems.length})
+          </span>
+          {data?.fetchedAt && (
+            <span className="text-[10px] font-mono text-[#7E8B9B] tabular">
+              SYNCED: {new Date(data.fetchedAt).toISOString().replace('T', ' ').slice(0, 19)} UTC
+            </span>
+          )}
         </div>
 
-        <div className="bg-[#0D1117] backdrop-blur-md rounded-2xl border border-border shadow-lg overflow-hidden flex flex-col font-mono relative">
-          <div className="p-4 border-b border-border/50 bg-primary-900 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <svg className="w-5 h-5 text-accent-green" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-              <h2 className="text-sm font-bold text-gray-300 uppercase tracking-wider">Live Feed (ROBIN Agent)</h2>
-            </div>
-            <div className="flex gap-1.5">
-              <div className="w-3 h-3 rounded-full bg-gray-600"></div>
-              <div className="w-3 h-3 rounded-full bg-gray-600"></div>
-              <div className="w-3 h-3 rounded-full bg-accent-green animate-pulse"></div>
-            </div>
+        {loading ? (
+          <div className="p-8 text-center font-mono text-xs text-[#7E8B9B] animate-pulse">
+            &gt; polling allowlisted advisory feeds...
           </div>
-          <div className="p-6 space-y-3 flex-1 overflow-y-auto text-sm text-gray-400">
-            <div className="flex gap-3">
-              <span className="text-accent-blue shrink-0">[10:45:02]</span>
-              <span className="text-gray-300">SYSTEM: Initiating Tor circuit connection...</span>
-            </div>
-            <div className="flex gap-3">
-              <span className="text-accent-green shrink-0">[10:45:15]</span>
-              <span className="text-gray-300">SUCCESS: Connected to network.</span>
-            </div>
-            <div className="flex gap-3">
-              <span className="text-accent-blue shrink-0">[10:46:22]</span>
-              <span className="text-gray-300">ROBIN: Scraping target URL (hidden service)...</span>
-            </div>
-            <div className="flex gap-3">
-              <span className="text-accent-red shrink-0 font-bold">[10:46:30]</span>
-              <span className="text-accent-red">ALERT: Keyword match found ('database dump', 'sql'). Threat score: 85.</span>
-            </div>
-            <div className="flex gap-3">
-              <span className="text-accent-purple shrink-0">[10:46:35]</span>
-              <span className="text-gray-300">ORACLE: Correlating finding with Case SW-2026-0001.</span>
-            </div>
-            <div className="flex gap-3 animate-pulse">
-              <span className="text-gray-500 shrink-0">[10:46:38]</span>
-              <span className="text-gray-500">_ waiting for input...</span>
-            </div>
+        ) : filteredItems.length === 0 ? (
+          <div className="p-10 text-center font-mono text-xs text-[#7E8B9B]">
+            {data?.items.length
+              ? 'NO ADVISORIES MATCH FILTER'
+              : 'NO ADVISORIES LOADED — RETRY WHEN ONLINE'}
           </div>
-        </div>
+        ) : (
+          <div className="divide-y divide-[#1C2430]">
+            {filteredItems.map((item) => {
+              const matchedIocs = item.indicators.filter((ioc) =>
+                knownCaseIocs.has(ioc.toLowerCase()),
+              );
+              return (
+                <a
+                  key={item.id}
+                  href={item.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block p-4 hover:bg-[#181F29] transition-colors group"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-1.5">
+                    <span className="text-[10px] font-mono uppercase tracking-[0.08em] text-[#4589FF] font-semibold">
+                      {item.source}
+                    </span>
+                    <span className="text-[10px] font-mono text-[#7E8B9B] tabular">
+                      {new Date(item.publishedAt).toISOString().slice(0, 10)}
+                    </span>
+                  </div>
+                  <h2 className="text-sm font-semibold text-white group-hover:text-[#4589FF] transition-colors">
+                    {item.title}
+                  </h2>
+                  {item.summary && (
+                    <p className="text-xs text-[#9AA6B5] mt-1 leading-relaxed">
+                      {item.summary}
+                    </p>
+                  )}
+                  {item.indicators.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mt-2.5">
+                      {item.indicators.map((ioc) => {
+                        const isMatch = matchedIocs.includes(ioc);
+                        return (
+                          <span
+                            key={ioc}
+                            className={`px-2 py-0.5 font-mono text-[10px] border ${
+                              isMatch
+                                ? 'bg-[#DA1E28]/20 border-[#DA1E28]/60 text-[#FA4D56] font-bold'
+                                : 'bg-[#0B0F14] border-[#26303D] text-[#08BDBA]'
+                            }`}
+                          >
+                            {isMatch ? `MATCH: ${ioc}` : ioc}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+                </a>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

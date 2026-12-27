@@ -4,48 +4,99 @@
 
 @layer base {
   :root {
-    --background: #111213;
-    --foreground: #F4F5F7;
-    --border: #2C2F33;
+    --background: #0B0F14;
+    --surface: #12171F;
+    --surface-elevated: #181F29;
+    --foreground: #F4F6F8;
+    --muted: #7E8B9B;
+    --border: #26303D;
+    --accent: #0F62FE;
   }
 
-  /* Force dark mode */
+  * {
+    border-color: var(--border);
+  }
+
+  html,
   body {
     background-color: var(--background);
     color: var(--foreground);
-    font-family: 'Inter', sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
+  }
+
+  /* Crisp dark scrollbars matching enterprise SOC consoles */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0B0F14;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #26303D;
+    border: 2px solid #0B0F14;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #384658;
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .soc-panel {
+    background-color: #12171F;
+    border: 1px solid #26303D;
+    border-radius: 2px;
+  }
+  .soc-label {
+    font-size: 10px;
+    line-height: 14px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-weight: 600;
+    color: #7E8B9B;
   }
 }
 
 @media print {
-  /* Hide UI elements that shouldn't be printed */
-  aside, 
-  header, 
-  button {
+  aside,
+  header,
+  nav,
+  button,
+  .no-print {
     display: none !important;
   }
-  
-  /* Reset background and text for clean printing */
+
+  html,
   body {
+    height: auto !important;
+    overflow: visible !important;
     background-color: white !important;
-    color: black !important;
-  }
-  
-  .bg-primary-900,
-  .bg-primary-800\/80,
-  .bg-primary-800,
-  .bg-white\/5 {
-    background-color: white !important;
-    border: 1px solid #e5e7eb !important;
-    color: black !important;
-  }
-  
-  h1, h2, h3, p, span, td, th {
     color: black !important;
   }
 
-  /* Make main content take full width */
+  div {
+    overflow: visible !important;
+    height: auto !important;
+  }
+
+  .soc-panel,
+  .bg-primary-950,
+  .bg-primary-900,
+  .bg-primary-800,
+  .bg-primary-700 {
+    background-color: white !important;
+    border-color: #d1d5db !important;
+    color: black !important;
+  }
+
+  h1, h2, h3, p, span, td, th, li {
+    color: black !important;
+  }
+
   main {
     padding: 0 !important;
     margin: 0 !important;

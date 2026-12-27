@@ -11,9 +11,15 @@ node_modules
 .env.development.local
 .env.test.local
 .env.production.local
+.dev.vars
+.dev.vars.*
+!.env.example
+.wrangler/
+*.log
 
 # Testing
 coverage
+.test-dist/
 
 # Turbo
 .turbo
@@ -26,6 +32,11 @@ coverage
 out/
 build
 dist
+apps/web/public/sw.js
+apps/web/public/sw.js.map
+apps/web/public/workbox-*.js
+apps/web/public/workbox-*.js.map
+apps/web/public/swe-worker-*.js
 
 
 # Debug

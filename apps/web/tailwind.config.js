@@ -8,37 +8,53 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // Deep Premium Dark Theme
+        // Enterprise SOC / Intelligence Palette (IBM Carbon / QRadar / Splunk ES inspired)
         primary: {
-          900: '#0A0A0C', // Very deep base
-          800: '#141417', // Elevated card background
-          700: '#1F1F24', // Hover states
-          600: '#2E2E36', // Borders
+          950: '#070A0E', // Command banner / ultra-deep console
+          900: '#0B0F14', // Application canvas
+          800: '#12171F', // Panel / card surface
+          700: '#181F29', // Elevated header / input surface
+          600: '#222B38', // Hover / subtle interactive surface
+        },
+        border: {
+          DEFAULT: '#26303D',
+          subtle: '#1C2430',
+          strong: '#384658',
         },
         accent: {
-          blue: '#2563EB', // Deeper modern blue
-          purple: '#8B5CF6', 
-          green: '#10B981',
-          red: '#F43F5E'
+          blue: '#0F62FE',   // Precision operational blue
+          'blue-hover': '#0353E9',
+          cyan: '#08BDBA',   // Tactical telemetry / IOC teal
+          purple: '#4589FF', // Remapped away from neon purple to crisp IBM Blue 40
+          green: '#24A148',  // Verified / Benign
+          amber: '#F1C21B',  // Medium / Warning
+          orange: '#FF832B', // Suspicious / High
+          red: '#DA1E28',    // Malicious / Critical
+          'red-text': '#FA4D56',
         },
-        background: '#0A0A0C',
-        foreground: '#F8FAFC',
-        border: '#1F1F24',
+        background: '#0B0F14',
+        foreground: '#F4F6F8',
+        muted: '#7E8B9B',
       },
       fontFamily: {
-        sans: ['var(--font-sans)', 'sans-serif'],
-        display: ['var(--font-display)', 'sans-serif'],
-        mono: ['var(--font-mono)', 'monospace'],
+        sans: ['"IBM Plex Sans"', '"Segoe UI"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        display: ['"IBM Plex Sans"', '"Segoe UI"', 'system-ui', '-apple-system', 'sans-serif'],
+        mono: ['"IBM Plex Mono"', '"Cascadia Mono"', '"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Consolas', 'monospace'],
+      },
+      borderRadius: {
+        none: '0px',
+        sm: '2px',
+        DEFAULT: '2px',
+        md: '3px',
+        lg: '4px',
+        xl: '4px',
+        '2xl': '4px',
       },
       backgroundImage: {
-        'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
-        'glass-gradient': 'linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0) 100%)',
+        'tactical-grid':
+          'linear-gradient(to right, rgba(38, 48, 61, 0.28) 1px, transparent 1px), linear-gradient(to bottom, rgba(38, 48, 61, 0.28) 1px, transparent 1px)',
       },
-      boxShadow: {
-        'glass': '0 4px 30px rgba(0, 0, 0, 0.1)',
-        'glow-blue': '0 0 20px rgba(37, 99, 235, 0.15)',
-      }
     },
   },
   plugins: [],
-}
+};

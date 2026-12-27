@@ -1,218 +1,490 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
+import Link from 'next/link';
+import { useAuth } from '@clerk/nextjs';
+import { toast } from 'sonner';
+import {
+  analyzeArtifactLocally,
+  computeSha256Hex,
+  type AnalyzeResponse,
+  type ArtifactType,
+} from '@repo/shared';
 import { useThreats } from '../../../hooks/useThreats';
 
-type ThreatReport = {
-  classification: "Benign" | "Suspicious" | "Malicious";
-  confidenceScore: number;
-  threatType: string;
-  analysis: string;
-  indicators: string[];
-  recommendation: string;
-};
+const ARTIFACT_TYPES: ArtifactType[] = [
+  'Web Link / Email',
+  'Network Traffic',
+  'System Logs',
+  'Suspicious File',
+  'Database Query',
+  'Other / Raw Text',
+];
+
+const MAX_TEXT_BYTES = 50_000;
 
 export default function AnalyzerPage() {
-  const { addThreat } = useThreats();
-  const [artifactType, setArtifactType] = useState('Web Link / Email');
+  const { isSignedIn } = useAuth();
+  const { addThreat, preferences } = useThreats();
+  const [artifactType, setArtifactType] = useState<ArtifactType>('Web Link / Email');
   const [content, setContent] = useState('');
+  const [fileMeta, setFileMeta] = useState<{
+    name: string;
+    mimeType: string;
+    sizeBytes: number;
+    sha256: string;
+  } | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [report, setReport] = useState<ThreatReport | null>(null);
+  const [report, setReport] = useState<AnalyzeResponse | null>(null);
+  const [savedCaseId, setSavedCaseId] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileSelected = async (file: File) => {
+    try {
+      const buffer = await file.arrayBuffer();
+      const sha256 = await computeSha256Hex(buffer);
+      const isTextLike =
+        file.type.startsWith('text/') ||
+        /\.(txt|log|csv|json|xml|sql|ps1|sh|py|js|ts|eml|yml|yaml|conf|ini|cfg)$/i.test(
+          file.name,
+        );
+
+      let preview = '';
+      if (isTextLike) {
+        const sliced = buffer.slice(0, MAX_TEXT_BYTES);
+        preview = new TextDecoder('utf-8', { fatal: false }).decode(sliced);
+        if (buffer.byteLength > MAX_TEXT_BYTES) {
+          preview =
+            preview.slice(0, MAX_TEXT_BYTES - 140) +
+            `\n\n[Truncated at ${MAX_TEXT_BYTES} bytes; SHA-256 above covers the full ${file.size} byte file.]`;
+        }
+      } else {
+        const headerBytes = Array.from(new Uint8Array(buffer.slice(0, 32)))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join(' ');
+        preview = [
+          `Binary File Metadata:`,
+          `Name: ${file.name}`,
+          `MIME: ${file.type || 'application/octet-stream'}`,
+          `Size: ${file.size} bytes`,
+          `SHA-256: ${sha256}`,
+          `Magic Header (first 32 bytes hex): ${headerBytes}`,
+        ].join('\n');
+      }
+
+      setFileMeta({
+        name: file.name,
+        mimeType: file.type || 'application/octet-stream',
+        sizeBytes: file.size,
+        sha256,
+      });
+      setContent(preview.slice(0, MAX_TEXT_BYTES));
+      setArtifactType('Suspicious File');
+      toast.success(`Loaded ${file.name} (SHA-256 computed).`);
+    } catch {
+      toast.error('Failed to read or hash attached file.');
+    }
+  };
+
+  const runLocalFallback = async (trimmed: string, sha256: string, reason: string) => {
+    const localResult = analyzeArtifactLocally(artifactType, trimmed, sha256);
+    setReport(localResult);
+    setNotice(reason);
+    const created = await addThreat({
+      type: artifactType,
+      ...localResult,
+      rawArtifact: trimmed,
+      fileName: fileMeta?.name,
+      mimeType: fileMeta?.mimeType,
+      sizeBytes: fileMeta?.sizeBytes,
+      actor: isSignedIn ? 'Signed-in Analyst' : 'Guest Analyst',
+    });
+    setSavedCaseId(created.id);
+    toast.info(`Saved local heuristic analysis as ${created.id}`);
+  };
 
   const handleAnalyze = async () => {
-    if (!content.trim()) return;
-    
+    const trimmed = content.trim();
+    if (!trimmed) return;
+
     setIsAnalyzing(true);
     setError('');
+    setNotice('');
     setReport(null);
+    setSavedCaseId(null);
 
     try {
+      const sha256 = fileMeta?.sha256 ?? (await computeSha256Hex(trimmed));
+
+      if (!isSignedIn && preferences.autoLocalFallback) {
+        await runLocalFallback(
+          trimmed,
+          sha256,
+          'Guest Mode: executed deterministic local IOC & MITRE ATT&CK rules (zero external transmission). Sign in for NVIDIA Llama 3.1 70B inference.',
+        );
+        return;
+      }
+
       const res = await fetch('/api/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ artifactType, content })
+        body: JSON.stringify({
+          artifactType,
+          content: trimmed,
+          fileName: fileMeta?.name,
+          clientSha256: sha256,
+        }),
       });
 
-      if (!res.ok) throw new Error('Failed to analyze threat. Please try again.');
-      
-      const data = await res.json();
-      setReport(data);
-      addThreat({
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        const shouldFallback =
+          preferences.autoLocalFallback &&
+          (res.status === 401 || res.status === 503 || res.status === 502 || res.status === 504);
+
+        if (shouldFallback) {
+          await runLocalFallback(
+            trimmed,
+            sha256,
+            `${data?.error ?? 'Cloud AI unavailable.'} Executed deterministic local analysis fallback.`,
+          );
+          return;
+        }
+        throw new Error(data?.error ?? 'Failed to analyze threat.');
+      }
+
+      const result = data as AnalyzeResponse;
+      setReport(result);
+      const created = await addThreat({
         type: artifactType,
-        ...data
+        ...result,
+        rawArtifact: trimmed,
+        fileName: fileMeta?.name,
+        mimeType: fileMeta?.mimeType,
+        sizeBytes: fileMeta?.sizeBytes,
+        actor: isSignedIn ? 'Signed-in Analyst' : 'Guest Analyst',
       });
-    } catch (err: any) {
-      setError(err.message);
+      setSavedCaseId(created.id);
+      toast.success(`Analysis complete — logged as ${created.id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unexpected analysis error.');
     } finally {
       setIsAnalyzing(false);
     }
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in duration-500">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-display font-bold tracking-tight text-white flex items-center gap-3">
-          <svg className="w-8 h-8 text-accent-purple" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
-          </svg>
-          AI Threat Analyzer
-        </h1>
-        <p className="text-gray-400">Powered by NVIDIA NIM (GLM-5.2) to instantly detect and analyze cyber threats.</p>
+    <div className="space-y-4 pb-8">
+      {/* Header Toolbar */}
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2 pb-3 border-b border-[#26303D]">
+        <div>
+          <h1 className="text-lg font-semibold tracking-tight text-white">
+            Artifact Analyzer (ATI Engine)
+          </h1>
+          <p className="text-[11px] font-mono text-[#7E8B9B] mt-0.5">
+            PIPELINE: SHA-256 DIGEST → IOC EXTRACTION → MITRE ATT&amp;CK →{' '}
+            {isSignedIn ? 'NVIDIA LLAMA 3.1 70B' : 'LOCAL HEURISTIC RULESET'}
+          </p>
+        </div>
+        {!isSignedIn && (
+          <Link
+            href="/sign-in"
+            className="h-7 px-3 border border-[#F1C21B]/50 bg-[#F1C21B]/10 text-[#F1C21B] text-[10px] font-mono uppercase tracking-wider flex items-center self-start md:self-auto"
+          >
+            Guest Mode · Sign In for Cloud AI →
+          </Link>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Input Section */}
-        <div className="bg-primary-800/80 backdrop-blur-md rounded-2xl border border-border shadow-lg p-6 flex flex-col gap-4">
-          <h2 className="text-lg font-semibold text-white">Input Artifact</h2>
-          
-          <div className="flex flex-wrap gap-2">
-            {['Web Link / Email', 'Network Traffic', 'System Logs', 'Suspicious File', 'Database Query', 'Other / Raw Text'].map(type => (
-              <button
-                key={type}
-                onClick={() => setArtifactType(type)}
-                className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                  artifactType === type 
-                    ? 'bg-accent-blue/20 text-accent-blue border border-accent-blue/50' 
-                    : 'bg-primary-900 text-gray-400 border border-border hover:bg-white/5'
-                }`}
-              >
-                {type}
-              </button>
-            ))}
+      {/* Split-Pane Workbench */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Input Console */}
+        <section className="soc-panel flex flex-col">
+          <div className="h-9 px-4 border-b border-[#26303D] bg-[#181F29] flex items-center justify-between">
+            <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-[#E6EBF1]">
+              1. Telemetry / Artifact Submission
+            </h2>
+            <span className="text-[10px] font-mono text-[#7E8B9B] tabular">
+              {content.length.toLocaleString()} / {MAX_TEXT_BYTES.toLocaleString()} B
+            </span>
           </div>
 
-          <div className="relative">
-            <textarea
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder={artifactType === 'Other / Raw Text' ? "Paste any text, log, code, or data from any source here..." : `Paste suspicious ${artifactType} here...`}
-              className="w-full h-64 bg-primary-900/50 border border-border rounded-xl p-4 pb-12 text-gray-200 focus:outline-none focus:ring-2 focus:ring-accent-blue/50 font-mono text-sm resize-none"
-            />
-            <div className="absolute bottom-3 left-3 flex gap-2">
-              <button 
-                onClick={() => document.getElementById('file-upload')?.click()}
-                className="flex items-center gap-2 px-3 py-1.5 bg-primary-800 hover:bg-white/10 border border-border rounded-lg text-xs font-medium text-gray-300 transition-colors"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
-                </svg>
-                Attach File
-              </button>
-              <input 
-                id="file-upload" 
-                type="file" 
-                className="hidden" 
+          <div className="p-4 space-y-3 flex-1 flex flex-col">
+            {/* Artifact Type Segmented Selector */}
+            <div className="flex flex-wrap border border-[#26303D] bg-[#0B0F14]">
+              {ARTIFACT_TYPES.map((type) => (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => setArtifactType(type)}
+                  className={`px-2.5 py-1.5 text-[11px] font-mono border-r border-b border-[#1C2430] transition-colors ${
+                    artifactType === type
+                      ? 'bg-[#0F62FE] text-white font-semibold'
+                      : 'text-[#9AA6B5] hover:bg-[#181F29] hover:text-white'
+                  }`}
+                >
+                  {type}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative flex-1">
+              <textarea
+                value={content}
+                maxLength={MAX_TEXT_BYTES}
                 onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) {
-                    setContent(`[Attached File: ${file.name} - ${Math.round(file.size / 1024)}KB]\n` + content);
-                  }
+                  setContent(e.target.value);
+                  if (fileMeta) setFileMeta(null);
                 }}
+                placeholder={`> Paste raw ${artifactType.toLowerCase()}, headers, SQL, URL, or log lines...`}
+                className="w-full h-72 bg-[#070A0E] border border-[#26303D] p-3 pb-10 text-[#E6EBF1] focus:outline-none focus:border-[#0F62FE] font-mono text-xs leading-relaxed resize-none placeholder:text-[#4E5B6B]"
               />
-            </div>
-          </div>
-
-          <button
-            onClick={handleAnalyze}
-            disabled={isAnalyzing || !content.trim()}
-            className="w-full bg-gradient-to-r from-accent-blue to-accent-purple hover:from-accent-blue/80 hover:to-accent-purple/80 text-white font-semibold py-3 rounded-xl transition-all shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-          >
-            {isAnalyzing ? (
-              <>
-                <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-                Analyzing Threat...
-              </>
-            ) : 'Analyze Artifact'}
-          </button>
-
-          {error && <p className="text-accent-red text-sm mt-2">{error}</p>}
-        </div>
-
-        {/* Output Section */}
-        <div className="bg-primary-800/80 backdrop-blur-md rounded-2xl border border-border shadow-lg p-6 flex flex-col">
-          <h2 className="text-lg font-semibold text-white mb-4">Analysis Report</h2>
-          
-          {!report && !isAnalyzing && (
-            <div className="flex-1 flex flex-col items-center justify-center text-gray-500 gap-4">
-              <svg className="w-16 h-16 opacity-20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              <p>Submit an artifact to view the AI analysis.</p>
-            </div>
-          )}
-
-          {isAnalyzing && (
-            <div className="flex-1 flex flex-col items-center justify-center space-y-4">
-              <div className="relative w-24 h-24">
-                <div className="absolute inset-0 border-4 border-accent-purple/20 rounded-full"></div>
-                <div className="absolute inset-0 border-4 border-accent-purple border-t-transparent rounded-full animate-spin"></div>
+              <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="h-7 px-2.5 bg-[#181F29] hover:bg-[#222B38] border border-[#384658] text-[10px] font-mono uppercase tracking-wider text-[#D0D8E2] flex items-center gap-1.5"
+                >
+                  Attach &amp; Hash File
+                </button>
+                {content && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setContent('');
+                      setFileMeta(null);
+                      setReport(null);
+                      setNotice('');
+                      setError('');
+                      setSavedCaseId(null);
+                    }}
+                    className="h-7 px-2.5 text-[10px] font-mono uppercase text-[#7E8B9B] hover:text-white"
+                  >
+                    Clear
+                  </button>
+                )}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void handleFileSelected(file);
+                    e.target.value = '';
+                  }}
+                />
               </div>
-              <p className="text-accent-purple font-medium animate-pulse">Running Neural Diagnostics...</p>
             </div>
-          )}
 
-          {report && !isAnalyzing && (
-            <div className="space-y-6 animate-in slide-in-from-right-4 duration-500">
-              {/* Score Header */}
-              <div className="flex items-center justify-between p-4 bg-primary-900/50 rounded-xl border border-border">
-                <div>
-                  <p className="text-sm text-gray-400 mb-1">Classification</p>
-                  <span className={"px-3 py-1 rounded-full text-sm font-bold " + 
-                    (report.classification === 'Malicious' ? 'bg-accent-red/20 text-accent-red border border-accent-red/50' :
-                     report.classification === 'Suspicious' ? 'bg-yellow-500/20 text-yellow-500 border border-yellow-500/50' :
-                     'bg-accent-green/20 text-accent-green border border-accent-green/50')
-                  }>
-                    {report.classification}
+            {fileMeta && (
+              <div className="p-2.5 bg-[#0B0F14] border border-[#26303D] border-l-2 border-l-[#08BDBA] text-[11px] font-mono space-y-1">
+                <div className="flex justify-between text-[#D0D8E2]">
+                  <span className="truncate">{fileMeta.name}</span>
+                  <span className="text-[#7E8B9B] tabular shrink-0 ml-2">
+                    {fileMeta.sizeBytes.toLocaleString()} B
                   </span>
                 </div>
-                <div className="text-right">
-                  <p className="text-sm text-gray-400 mb-1">Confidence Score</p>
-                  <p className="text-3xl font-display font-bold text-white">{report.confidenceScore}%</p>
-                </div>
+                <p className="text-[10px] text-[#08BDBA] break-all">
+                  SHA256: {fileMeta.sha256}
+                </p>
               </div>
+            )}
 
-              {/* Details */}
-              <div className="space-y-4 text-sm">
-                <div>
-                  <h3 className="text-gray-400 font-medium mb-1">Identified Threat Type</h3>
-                  <p className="text-white font-medium">{report.threatType}</p>
-                </div>
-                
-                <div>
-                  <h3 className="text-gray-400 font-medium mb-1">Detailed Analysis</h3>
-                  <p className="text-gray-300 leading-relaxed bg-primary-900/30 p-3 rounded-lg border border-border/50">{report.analysis}</p>
-                </div>
+            <button
+              type="button"
+              onClick={() => void handleAnalyze()}
+              disabled={isAnalyzing || !content.trim()}
+              className="h-9 w-full bg-[#0F62FE] hover:bg-[#0353E9] disabled:opacity-40 text-white text-xs font-mono font-semibold uppercase tracking-[0.08em] rounded-[2px] flex items-center justify-center gap-2 transition-colors"
+            >
+              {isAnalyzing ? 'EXECUTING DIAGNOSTICS...' : 'EXECUTE ANALYSIS'}
+            </button>
 
-                <div>
-                  <h3 className="text-gray-400 font-medium mb-1">Extracted Indicators (IOCs)</h3>
-                  <div className="flex flex-wrap gap-2">
-                    {report.indicators.length > 0 && report.indicators[0] !== "None" ? (
-                      report.indicators.map((ioc, i) => (
-                        <span key={i} className="px-2 py-1 bg-white/5 border border-border rounded text-accent-blue font-mono text-xs">{ioc}</span>
-                      ))
-                    ) : (
-                      <span className="text-gray-500 italic">No IOCs detected.</span>
-                    )}
+            {error && (
+              <div className="p-2.5 bg-[#DA1E28]/10 border border-[#DA1E28]/40 text-[#FA4D56] text-xs font-mono">
+                ERROR: {error}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Verdict Output Console */}
+        <section className="soc-panel flex flex-col">
+          <div className="h-9 px-4 border-b border-[#26303D] bg-[#181F29] flex items-center justify-between">
+            <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-[#E6EBF1]">
+              2. Intelligence Assessment
+            </h2>
+            {report && (
+              <span
+                className={`px-1.5 py-0.5 text-[9px] font-mono font-semibold uppercase border ${
+                  report.analysisSource === 'nvidia-nim'
+                    ? 'bg-[#0F62FE]/15 text-[#4589FF] border-[#0F62FE]/50'
+                    : 'bg-[#F1C21B]/10 text-[#F1C21B] border-[#F1C21B]/40'
+                }`}
+              >
+                {report.analysisSource === 'nvidia-nim' ? 'NVIDIA NIM' : 'LOCAL HEURISTIC'}
+              </span>
+            )}
+          </div>
+
+          <div className="p-4 flex-1 flex flex-col gap-4">
+            {notice && (
+              <div className="p-2.5 bg-[#F1C21B]/10 border border-[#F1C21B]/30 text-[#F1C21B] text-[11px] font-mono">
+                {notice}
+              </div>
+            )}
+
+            {!report && !isAnalyzing && (
+              <div className="flex-1 flex flex-col items-center justify-center text-center py-16 text-[#5C6A7B] font-mono text-xs gap-2">
+                <p>AWAITING ARTIFACT SUBMISSION</p>
+                <p className="text-[10px]">
+                  Supported: URLs, emails, PCAP text, Sysmon logs, SQL, PowerShell, binary headers.
+                </p>
+              </div>
+            )}
+
+            {isAnalyzing && (
+              <div className="flex-1 flex flex-col items-center justify-center py-16 font-mono text-xs text-[#08BDBA] gap-2">
+                <span className="animate-pulse">&gt; computing SHA-256 &amp; extracting indicators...</span>
+              </div>
+            )}
+
+            {report && !isAnalyzing && (
+              <div className="space-y-4">
+                {/* Verdict Banner */}
+                <div
+                  className={`p-3.5 bg-[#0B0F14] border border-[#26303D] border-l-4 flex items-center justify-between gap-4 ${
+                    report.classification === 'Malicious'
+                      ? 'border-l-[#DA1E28]'
+                      : report.classification === 'Suspicious'
+                      ? 'border-l-[#FF832B]'
+                      : 'border-l-[#24A148]'
+                  }`}
+                >
+                  <div>
+                    <div className="soc-label mb-1">Verdict / Threat Type</div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span
+                        className={`px-2 py-0.5 text-[10px] font-mono font-bold uppercase border ${
+                          report.classification === 'Malicious'
+                            ? 'bg-[#DA1E28]/15 text-[#FA4D56] border-[#DA1E28]/50'
+                            : report.classification === 'Suspicious'
+                            ? 'bg-[#FF832B]/15 text-[#FF9D57] border-[#FF832B]/50'
+                            : 'bg-[#24A148]/15 text-[#42BE65] border-[#24A148]/50'
+                        }`}
+                      >
+                        {report.classification}
+                      </span>
+                      <span className="text-sm font-semibold text-white">
+                        {report.threatType}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="soc-label">Score</div>
+                    <div className="text-2xl font-mono font-bold text-white tabular">
+                      {report.confidenceScore}
+                      <span className="text-xs text-[#7E8B9B]">/100</span>
+                    </div>
                   </div>
                 </div>
 
                 <div>
-                  <h3 className="text-gray-400 font-medium mb-1">Remediation Recommendation</h3>
-                  <div className="p-3 bg-accent-blue/10 border border-accent-blue/20 rounded-lg text-accent-blue/90">
-                    <svg className="w-4 h-4 inline mr-2 -mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
+                  <div className="soc-label mb-1.5">Technical Assessment</div>
+                  <p className="p-3 bg-[#0B0F14] border border-[#26303D] text-xs text-[#D0D8E2] leading-relaxed">
+                    {report.analysis}
+                  </p>
+                </div>
+
+                <div>
+                  <div className="soc-label mb-1.5">
+                    Extracted Indicators ({report.indicators.length})
+                  </div>
+                  {report.indicators.length > 0 ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {report.indicators.map((ioc, i) => (
+                        <div
+                          key={`${ioc}-${i}`}
+                          className="px-2.5 py-1 bg-[#0B0F14] border border-[#1C2430] font-mono text-[11px] text-[#08BDBA] break-all"
+                        >
+                          {ioc}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs font-mono text-[#5C6A7B]">No IOCs matched.</p>
+                  )}
+                </div>
+
+                {report.mitreTechniques && report.mitreTechniques.length > 0 && (
+                  <div>
+                    <div className="soc-label mb-1.5">MITRE ATT&amp;CK Mapping</div>
+                    <div className="border border-[#26303D] divide-y divide-[#1C2430] bg-[#0B0F14]">
+                      {report.mitreTechniques.map((m) => (
+                        <div
+                          key={m.techniqueId}
+                          className="px-3 py-1.5 flex items-center justify-between gap-2 text-[11px]"
+                        >
+                          <span className="text-[#E6EBF1]">
+                            <span className="font-mono font-semibold text-[#4589FF]">
+                              {m.techniqueId}
+                            </span>{' '}
+                            {m.techniqueName}
+                          </span>
+                          <span className="font-mono text-[10px] text-[#7E8B9B] uppercase shrink-0">
+                            {m.tactic}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <div className="soc-label mb-1.5">Recommended Response</div>
+                  <div className="p-3 bg-[#0F62FE]/10 border border-[#0F62FE]/30 text-xs text-[#C7DCFF] leading-relaxed">
                     {report.recommendation}
                   </div>
                 </div>
+
+                <div className="p-2.5 bg-[#0B0F14] border border-[#26303D] flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="soc-label">SHA-256 Evidence Digest</div>
+                    <p className="font-mono text-[10px] text-[#42BE65] break-all mt-0.5">
+                      {report.sha256}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(report.sha256);
+                      toast.success('SHA-256 copied.');
+                    }}
+                    className="h-7 px-2.5 border border-[#384658] bg-[#181F29] text-[10px] font-mono text-[#D0D8E2] hover:text-white shrink-0"
+                  >
+                    COPY
+                  </button>
+                </div>
+
+                {savedCaseId && (
+                  <div className="flex items-center justify-between pt-2 border-t border-[#26303D] text-xs font-mono">
+                    <span className="text-[#7E8B9B]">
+                      LOGGED AS <span className="text-white">{savedCaseId}</span>
+                    </span>
+                    <Link
+                      href={`/cases?id=${encodeURIComponent(savedCaseId)}`}
+                      className="text-[#4589FF] hover:text-white uppercase"
+                    >
+                      Open Case Inspector →
+                    </Link>
+                  </div>
+                )}
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        </section>
       </div>
     </div>
   );

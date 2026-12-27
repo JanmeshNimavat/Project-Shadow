@@ -1,86 +1,464 @@
+"use client";
+
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import {
+  GENESIS_HASH,
+  computeSha256Hex,
+  createCaseId,
+  createCustodyEvent,
+  type AnalysisSource,
+  type CaseNote,
+  type CaseStatus,
+  type CustodyAction,
+  type CustodyEvent,
+  type EvidenceArtifact,
+  type MitreTechnique,
+  type ThreatClassification,
+  type ThreatRecord,
+} from '@repo/shared';
 
-export type ThreatRecord = {
-  id: string;
+export type {
+  AnalysisSource,
+  CaseNote,
+  CaseStatus,
+  CustodyAction,
+  CustodyEvent,
+  EvidenceArtifact,
+  MitreTechnique,
+  ThreatClassification,
+  ThreatRecord,
+};
+
+export type AppPreferences = {
+  autoLocalFallback: boolean;
+  hideSimulated: boolean;
+  defaultAssignee: string;
+};
+
+export type AddThreatInput = {
   type: string;
-  classification: "Benign" | "Suspicious" | "Malicious";
+  classification: ThreatClassification;
   confidenceScore: number;
   threatType: string;
   analysis: string;
   indicators: string[];
+  mitreTechniques?: MitreTechnique[];
   recommendation: string;
-  timestamp: string;
+  status?: CaseStatus;
+  assignee?: string;
+  analysisSource?: AnalysisSource;
+  rawArtifact?: string;
+  sha256?: string;
+  actor?: string;
+  fileName?: string;
+  mimeType?: string;
+  sizeBytes?: number;
 };
 
 interface ThreatState {
   threats: ThreatRecord[];
-  addThreat: (threat: Omit<ThreatRecord, 'id' | 'timestamp'>) => ThreatRecord;
+  preferences: AppPreferences;
+  addThreat: (input: AddThreatInput) => Promise<ThreatRecord>;
+  updateCaseStatus: (caseId: string, status: CaseStatus, actor?: string) => Promise<void>;
+  assignCase: (caseId: string, assignee: string, actor?: string) => Promise<void>;
+  addCaseNote: (caseId: string, text: string, author?: string) => Promise<void>;
+  deleteThreat: (caseId: string) => void;
+  addEvidenceToCase: (
+    caseId: string,
+    artifact: Omit<EvidenceArtifact, 'id' | 'caseId' | 'capturedAt' | 'integrityStatus'>,
+    actor?: string,
+  ) => Promise<EvidenceArtifact | null>;
+  appendCustodyLog: (
+    caseId: string,
+    action: CustodyAction,
+    note: string,
+    actor?: string,
+  ) => Promise<void>;
+  importThreats: (records: ThreatRecord[], mode: 'merge' | 'replace') => number;
+  updatePreferences: (patch: Partial<AppPreferences>) => void;
   clearThreats: () => void;
-  simulateAttack: () => void;
+  simulateAttack: () => Promise<void>;
+}
+
+const DEFAULT_PREFERENCES: AppPreferences = {
+  autoLocalFallback: true,
+  hideSimulated: false,
+  defaultAssignee: 'Unassigned',
+};
+
+function defaultStatusForClassification(c: ThreatClassification): CaseStatus {
+  if (c === 'Malicious') return 'Investigating';
+  if (c === 'Suspicious') return 'Open';
+  return 'Closed';
+}
+
+function normalizeLegacyRecord(raw: Partial<ThreatRecord>): ThreatRecord {
+  const id = raw.id && raw.id.length > 0 ? raw.id : createCaseId();
+  const classification: ThreatClassification =
+    raw.classification === 'Malicious' || raw.classification === 'Suspicious'
+      ? raw.classification
+      : 'Benign';
+  const timestamp = raw.timestamp ?? new Date().toISOString();
+  return {
+    id,
+    type: raw.type ?? 'Other / Raw Text',
+    classification,
+    confidenceScore: typeof raw.confidenceScore === 'number' ? raw.confidenceScore : 0,
+    threatType: raw.threatType ?? 'Unclassified',
+    analysis: raw.analysis ?? '',
+    indicators: Array.isArray(raw.indicators) ? raw.indicators : [],
+    mitreTechniques: Array.isArray(raw.mitreTechniques) ? raw.mitreTechniques : [],
+    recommendation: raw.recommendation ?? '',
+    timestamp,
+    updatedAt: raw.updatedAt ?? timestamp,
+    status: raw.status ?? defaultStatusForClassification(classification),
+    assignee: raw.assignee ?? 'Unassigned',
+    analysisSource: raw.analysisSource ?? 'deterministic-local',
+    rawArtifact: raw.rawArtifact,
+    sha256: raw.sha256,
+    notes: Array.isArray(raw.notes) ? raw.notes : [],
+    evidence: Array.isArray(raw.evidence) ? raw.evidence : [],
+    custodyChain: Array.isArray(raw.custodyChain) ? raw.custodyChain : [],
+  };
+}
+
+function makeEvidenceId(): string {
+  const suffix =
+    typeof globalThis.crypto?.randomUUID === 'function'
+      ? globalThis.crypto.randomUUID().slice(0, 8).toUpperCase()
+      : Math.random().toString(16).slice(2, 10).toUpperCase();
+  return `EV-${new Date().getFullYear()}-${suffix}`;
+}
+
+async function buildInitialRecord(input: AddThreatInput): Promise<ThreatRecord> {
+  const timestamp = new Date().toISOString();
+  const id = createCaseId(new Date(timestamp));
+  const actor = input.actor ?? 'SOC Analyst';
+  const artifactBody = input.rawArtifact ?? input.analysis;
+  const sha256 =
+    input.sha256 && /^[a-f0-9]{64}$/i.test(input.sha256)
+      ? input.sha256.toLowerCase()
+      : await computeSha256Hex(artifactBody);
+
+  const capturedEvent = await createCustodyEvent({
+    actor,
+    action: 'Captured',
+    note: `Artifact ingested (${input.type}, SHA-256 ${sha256.slice(0, 12)}…)`,
+    previousHash: GENESIS_HASH,
+    timestamp,
+  });
+  const analyzedEvent = await createCustodyEvent({
+    actor: input.analysisSource === 'nvidia-nim' ? 'Aegis ATI (NVIDIA NIM)' : input.analysisSource === 'simulation' ? 'Attack Simulator' : 'Aegis Local Engine',
+    action: 'Analyzed',
+    note: `Classified as ${input.classification} (${input.confidenceScore}%) — ${input.threatType}`,
+    previousHash: capturedEvent.eventHash,
+    timestamp,
+  });
+
+  const evidence: EvidenceArtifact[] = [
+    {
+      id: makeEvidenceId(),
+      caseId: id,
+      fileName: input.fileName ?? `${id.toLowerCase()}_artifact.txt`,
+      mimeType: input.mimeType ?? 'text/plain',
+      sizeBytes: input.sizeBytes ?? new TextEncoder().encode(artifactBody).byteLength,
+      sha256,
+      source: input.analysisSource ?? 'deterministic-local',
+      capturedAt: timestamp,
+      contentPreview: artifactBody.slice(0, 50000),
+      integrityStatus: 'Verified',
+    },
+  ];
+
+  return {
+    id,
+    type: input.type,
+    classification: input.classification,
+    confidenceScore: input.confidenceScore,
+    threatType: input.threatType,
+    analysis: input.analysis,
+    indicators: input.indicators,
+    mitreTechniques: input.mitreTechniques ?? [],
+    recommendation: input.recommendation,
+    timestamp,
+    updatedAt: timestamp,
+    status: input.status ?? defaultStatusForClassification(input.classification),
+    assignee: input.assignee ?? 'Unassigned',
+    analysisSource: input.analysisSource ?? 'deterministic-local',
+    rawArtifact: artifactBody.slice(0, 50000),
+    sha256,
+    notes: [],
+    evidence,
+    custodyChain: [capturedEvent, analyzedEvent],
+  };
 }
 
 export const useThreats = create<ThreatState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       threats: [],
-      
-      addThreat: (threat) => {
-        const newThreat: ThreatRecord = {
-          ...threat,
-          id: `SW-${new Date().getFullYear()}-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`,
-          timestamp: new Date().toISOString()
-        };
-        
-        set((state) => ({ threats: [newThreat, ...state.threats] }));
-        return newThreat;
+      preferences: DEFAULT_PREFERENCES,
+
+      addThreat: async (input) => {
+        const defaultAssignee = get().preferences.defaultAssignee;
+        const record = await buildInitialRecord({
+          ...input,
+          assignee: input.assignee ?? defaultAssignee,
+        });
+        set((state) => ({ threats: [record, ...state.threats] }));
+        return record;
       },
-      
+
+      updateCaseStatus: async (caseId, status, actor = 'SOC Analyst') => {
+        const target = get().threats.find((t) => t.id === caseId);
+        if (!target || target.status === status) return;
+        const prevHash =
+          target.custodyChain[target.custodyChain.length - 1]?.eventHash ?? GENESIS_HASH;
+        const event = await createCustodyEvent({
+          actor,
+          action: 'Status Changed',
+          note: `Case status changed from ${target.status} to ${status}.`,
+          previousHash: prevHash,
+        });
+        const now = new Date().toISOString();
+        set((state) => ({
+          threats: state.threats.map((t) =>
+            t.id === caseId
+              ? {
+                  ...t,
+                  status,
+                  updatedAt: now,
+                  custodyChain: [...t.custodyChain, event],
+                }
+              : t,
+          ),
+        }));
+      },
+
+      assignCase: async (caseId, assignee, actor = 'SOC Analyst') => {
+        const target = get().threats.find((t) => t.id === caseId);
+        if (!target) return;
+        const clean = assignee.trim() || 'Unassigned';
+        const prevHash =
+          target.custodyChain[target.custodyChain.length - 1]?.eventHash ?? GENESIS_HASH;
+        const event = await createCustodyEvent({
+          actor,
+          action: 'Transferred',
+          note: `Case assigned to ${clean}.`,
+          previousHash: prevHash,
+        });
+        const now = new Date().toISOString();
+        set((state) => ({
+          threats: state.threats.map((t) =>
+            t.id === caseId
+              ? {
+                  ...t,
+                  assignee: clean,
+                  updatedAt: now,
+                  custodyChain: [...t.custodyChain, event],
+                }
+              : t,
+          ),
+        }));
+      },
+
+      addCaseNote: async (caseId, text, author = 'SOC Analyst') => {
+        const clean = text.trim();
+        if (!clean) return;
+        const target = get().threats.find((t) => t.id === caseId);
+        if (!target) return;
+        const now = new Date().toISOString();
+        const note: CaseNote = {
+          id: `NOTE-${Math.random().toString(36).slice(2, 10).toUpperCase()}`,
+          author,
+          text: clean.slice(0, 2000),
+          timestamp: now,
+        };
+        const prevHash =
+          target.custodyChain[target.custodyChain.length - 1]?.eventHash ?? GENESIS_HASH;
+        const event = await createCustodyEvent({
+          actor: author,
+          action: 'Note Added',
+          note: clean.slice(0, 140),
+          previousHash: prevHash,
+          timestamp: now,
+        });
+        set((state) => ({
+          threats: state.threats.map((t) =>
+            t.id === caseId
+              ? {
+                  ...t,
+                  notes: [...t.notes, note],
+                  updatedAt: now,
+                  custodyChain: [...t.custodyChain, event],
+                }
+              : t,
+          ),
+        }));
+      },
+
+      deleteThreat: (caseId) =>
+        set((state) => ({
+          threats: state.threats.filter((t) => t.id !== caseId),
+        })),
+
+      addEvidenceToCase: async (caseId, artifact, actor = 'SOC Analyst') => {
+        const target = get().threats.find((t) => t.id === caseId);
+        if (!target) return null;
+        const now = new Date().toISOString();
+        const newArtifact: EvidenceArtifact = {
+          ...artifact,
+          id: makeEvidenceId(),
+          caseId,
+          capturedAt: now,
+          integrityStatus: 'Verified',
+        };
+        const prevHash =
+          target.custodyChain[target.custodyChain.length - 1]?.eventHash ?? GENESIS_HASH;
+        const event = await createCustodyEvent({
+          actor,
+          action: 'Captured',
+          note: `Evidence ${newArtifact.id} (${newArtifact.fileName}, SHA-256 ${newArtifact.sha256.slice(0, 12)}…) added.`,
+          previousHash: prevHash,
+          timestamp: now,
+        });
+        set((state) => ({
+          threats: state.threats.map((t) =>
+            t.id === caseId
+              ? {
+                  ...t,
+                  evidence: [newArtifact, ...t.evidence],
+                  updatedAt: now,
+                  custodyChain: [...t.custodyChain, event],
+                }
+              : t,
+          ),
+        }));
+        return newArtifact;
+      },
+
+      appendCustodyLog: async (caseId, action, note, actor = 'SOC Analyst') => {
+        const target = get().threats.find((t) => t.id === caseId);
+        if (!target) return;
+        const prevHash =
+          target.custodyChain[target.custodyChain.length - 1]?.eventHash ?? GENESIS_HASH;
+        const event = await createCustodyEvent({
+          actor,
+          action,
+          note,
+          previousHash: prevHash,
+        });
+        const now = new Date().toISOString();
+        set((state) => ({
+          threats: state.threats.map((t) =>
+            t.id === caseId
+              ? {
+                  ...t,
+                  updatedAt: now,
+                  custodyChain: [...t.custodyChain, event],
+                }
+              : t,
+          ),
+        }));
+      },
+
+      importThreats: (records, mode) => {
+        const normalized = records.map(normalizeLegacyRecord);
+        if (mode === 'replace') {
+          set({ threats: normalized });
+          return normalized.length;
+        }
+        const existingIds = new Set(get().threats.map((t) => t.id));
+        const fresh = normalized.filter((r) => !existingIds.has(r.id));
+        set((state) => ({ threats: [...fresh, ...state.threats] }));
+        return fresh.length;
+      },
+
+      updatePreferences: (patch) =>
+        set((state) => ({
+          preferences: { ...state.preferences, ...patch },
+        })),
+
       clearThreats: () => set({ threats: [] }),
-      
-      simulateAttack: () => {
-        const mockThreats: Omit<ThreatRecord, 'id' | 'timestamp'>[] = [
+
+      simulateAttack: async () => {
+        const samples: AddThreatInput[] = [
           {
-            type: "Network Traffic",
-            classification: "Malicious",
+            type: 'Network Traffic',
+            classification: 'Malicious',
             confidenceScore: 98,
-            threatType: "Ransomware Lateral Movement",
-            analysis: "Detected anomalous SMB traffic patterns consistent with WannaCry or similar ransomware variants attempting to spread to adjacent subnets. Multiple failed authentication attempts followed by rapid connection requests.",
-            indicators: ["445/tcp", "192.168.1.55", "192.168.1.0/24"],
-            recommendation: "Immediately isolate host 192.168.1.55 from the network. Block port 445 on internal firewalls."
+            threatType: 'Ransomware Lateral Movement',
+            analysis:
+              '[SIMULATION] Detected anomalous SMB traffic patterns consistent with ransomware lateral movement attempting to spread across adjacent subnets via port 445/tcp.',
+            indicators: ['445/tcp', '192.168.1.55', '192.168.1.0/24'],
+            mitreTechniques: [
+              { tactic: 'Lateral Movement', techniqueId: 'T1021.002', techniqueName: 'SMB/Windows Admin Shares' },
+              { tactic: 'Impact', techniqueId: 'T1486', techniqueName: 'Data Encrypted for Impact' },
+            ],
+            recommendation:
+              'Isolate host 192.168.1.55 from the network and restrict east-west TCP/445 traffic on internal firewalls.',
+            rawArtifact:
+              'SIM_LOG SRC=192.168.1.55 DST=192.168.1.0/24 PROTO=TCP DPORT=445 ACTION=SCAN COUNT=412 NOTES=wannacry-smb-pattern',
+            analysisSource: 'simulation',
           },
           {
-            type: "System Logs",
-            classification: "Suspicious",
+            type: 'System Logs',
+            classification: 'Suspicious',
             confidenceScore: 88,
-            threatType: "Privilege Escalation",
-            analysis: "Process injection detected in lsass.exe. A previously unknown process (svchost_update.exe) attempted to read memory from the Local Security Authority Subsystem Service.",
-            indicators: ["lsass.exe", "svchost_update.exe", "EventID: 10"],
-            recommendation: "Run a full EDR scan on the affected endpoint. Disable the compromised user account."
+            threatType: 'Privilege Escalation',
+            analysis:
+              '[SIMULATION] Process injection indicator targeting lsass.exe from an unrecognized executable (svchost_update.exe), Sysmon EventID: 10.',
+            indicators: ['lsass.exe', 'svchost_update.exe', 'EventID: 10'],
+            mitreTechniques: [
+              { tactic: 'Credential Access', techniqueId: 'T1003.001', techniqueName: 'LSASS Memory' },
+            ],
+            recommendation:
+              'Run a full EDR memory scan on the affected endpoint and rotate credentials for the compromised session.',
+            rawArtifact:
+              'SIM_SYSMON EventID: 10 SourceImage=C:\\Temp\\svchost_update.exe TargetImage=C:\\Windows\\System32\\lsass.exe GrantedAccess=0x1010',
+            analysisSource: 'simulation',
           },
           {
-            type: "Web Link / Email",
-            classification: "Malicious",
-            confidenceScore: 99,
-            threatType: "Spear Phishing",
-            analysis: "Email originating from a newly registered domain (microsoft-secure-login.net) mimicking internal IT communications. Contains a malicious payload disguised as a PDF invoice.",
-            indicators: ["microsoft-secure-login.net", "invoice_Q3.pdf", "sha256: 8a9...f42"],
-            recommendation: "Purge email from all corporate inboxes. Block the sender domain."
-          }
+            type: 'Web Link / Email',
+            classification: 'Malicious',
+            confidenceScore: 96,
+            threatType: 'Spear Phishing',
+            analysis:
+              '[SIMULATION] Credential-harvesting lure originating from a lookalike domain (microsoft-secure-login.net) with a suspicious invoice attachment.',
+            indicators: ['microsoft-secure-login.net', 'https://microsoft-secure-login.net/verify'],
+            mitreTechniques: [
+              { tactic: 'Initial Access', techniqueId: 'T1566', techniqueName: 'Phishing' },
+            ],
+            recommendation:
+              'Purge matching emails from inboxes, block the sender domain, and enforce MFA reset for affected recipients.',
+            rawArtifact:
+              'SIM_EMAIL FROM=security@microsoft-secure-login.net SUBJECT="Urgent password verify" URL=https://microsoft-secure-login.net/verify',
+            analysisSource: 'simulation',
+          },
         ];
 
-        const newThreats = mockThreats.map(t => ({
-          ...t,
-          id: `SW-${new Date().getFullYear()}-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`,
-          timestamp: new Date().toISOString()
-        }));
-
-        set((state) => ({ threats: [...newThreats, ...state.threats] }));
-      }
+        const created = await Promise.all(samples.map((s) => buildInitialRecord(s)));
+        set((state) => ({ threats: [...created, ...state.threats] }));
+      },
     }),
     {
       name: 'aegis_threats',
+      version: 2,
       storage: createJSONStorage(() => localStorage),
-    }
-  )
+      migrate: (persisted: unknown) => {
+        if (!persisted || typeof persisted !== 'object') {
+          return { threats: [], preferences: DEFAULT_PREFERENCES };
+        }
+        const state = persisted as Partial<ThreatState>;
+        const threats = Array.isArray(state.threats)
+          ? state.threats.map((item) => normalizeLegacyRecord(item))
+          : [];
+        return {
+          threats,
+          preferences: { ...DEFAULT_PREFERENCES, ...(state.preferences ?? {}) },
+        };
+      },
+    },
+  ),
 );

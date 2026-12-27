@@ -1,84 +1,248 @@
 "use client";
 
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { ThreatBackupSchema } from '@repo/shared';
+import { useThreats } from '../../../hooks/useThreats';
+import { exportThreatsCsv, exportThreatsJson } from '../../../lib/export';
 
 export default function SettingsPage() {
+  const { threats, preferences, updatePreferences, importThreats, clearThreats } = useThreats();
+  const [confirmPurge, setConfirmPurge] = useState(false);
+  const [assigneeInput, setAssigneeInput] = useState(preferences.defaultAssignee);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setAssigneeInput(preferences.defaultAssignee);
+  }, [preferences.defaultAssignee]);
+
+  const handleImportJson = async (file: File) => {
+    try {
+      const text = await file.text();
+      const raw = JSON.parse(text);
+      const parsed = ThreatBackupSchema.safeParse(raw);
+      if (!parsed.success) {
+        toast.error('Invalid backup file format (Zod schema check failed).');
+        return;
+      }
+      const added = importThreats(parsed.data.threats, 'merge');
+      toast.success(`Imported ${added} new case(s) from backup.`);
+    } catch {
+      toast.error('Failed to parse backup JSON file.');
+    }
+  };
+
   return (
-    <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in duration-500 pb-16">
-      <div className="space-y-2">
-        <h1 className="text-3xl font-display font-bold tracking-tight text-white flex items-center gap-3">
-          <svg className="w-8 h-8 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-          </svg>
-          System Config
+    <div className="max-w-4xl space-y-4 pb-8">
+      <div className="pb-3 border-b border-[#26303D]">
+        <h1 className="text-lg font-semibold tracking-tight text-white">
+          System Configuration
         </h1>
-        <p className="text-gray-400 text-sm">Manage your workspace preferences, privacy controls, and data retention policies.</p>
+        <p className="text-[11px] font-mono text-[#7E8B9B] mt-0.5">
+          WORKSPACE PREFERENCES · BACKUP PORTABILITY · RETENTION CONTROLS
+        </p>
       </div>
 
-      <div className="bg-primary-800/80 backdrop-blur-md rounded-2xl border border-border shadow-lg p-6 space-y-6">
-        <div>
-          <h2 className="text-lg font-semibold text-white mb-4">Tactical Display</h2>
-          <div className="flex items-center justify-between p-4 bg-primary-900/50 rounded-xl border border-border/50">
+      {/* Analysis preferences */}
+      <section className="soc-panel overflow-hidden">
+        <div className="h-9 px-4 border-b border-[#26303D] bg-[#181F29] flex items-center">
+          <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-[#E6EBF1]">
+            Analysis &amp; Display Policies
+          </h2>
+        </div>
+
+        <div className="divide-y divide-[#1C2430]">
+          <div className="p-4 flex items-center justify-between gap-4">
             <div>
-              <p className="font-medium text-white">Dark Mode (Enforced)</p>
-              <p className="text-sm text-gray-400">Toggle the platform's color theme.</p>
+              <p className="text-xs font-semibold text-white">
+                Auto-Fallback to Local Heuristic Engine
+              </p>
+              <p className="text-[11px] text-[#7E8B9B] mt-0.5">
+                Execute deterministic IOC &amp; MITRE ATT&amp;CK rules locally when signed out or if NVIDIA NIM is unavailable.
+              </p>
             </div>
-            <button className="w-12 h-6 bg-accent-blue rounded-full relative cursor-not-allowed opacity-80" onClick={() => toast.error('Security Override: Dark Mode is strictly enforced for tactical operations.')}>
-              <span className="absolute right-1 top-1 w-4 h-4 bg-white rounded-full"></span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={preferences.autoLocalFallback}
+              onClick={() => {
+                updatePreferences({ autoLocalFallback: !preferences.autoLocalFallback });
+                toast.success('Updated fallback policy.');
+              }}
+              className={`h-7 px-3 font-mono text-[10px] uppercase font-semibold border shrink-0 transition-colors ${
+                preferences.autoLocalFallback
+                  ? 'bg-[#24A148]/15 border-[#24A148]/60 text-[#42BE65]'
+                  : 'bg-[#0B0F14] border-[#384658] text-[#7E8B9B]'
+              }`}
+            >
+              {preferences.autoLocalFallback ? 'ENABLED' : 'DISABLED'}
             </button>
           </div>
-          <p className="text-xs text-gray-500 mt-2 italic">Note: Aegis SOC Interface is permanently enforced in Dark Mode for maximum tactical visibility.</p>
-        </div>
 
-        <hr className="border-border" />
-
-        <div>
-          <h2 className="text-lg font-semibold text-white mb-4">Data Residency & Sync</h2>
-          <div className="space-y-3">
-            <div className="flex items-center justify-between p-4 bg-primary-900/50 rounded-xl border border-border/50">
-              <div>
-                <p className="font-medium text-white">Local Secure Storage Mode</p>
-                <p className="text-sm text-gray-400">Save investigation artifacts only to this terminal.</p>
-              </div>
-              <button className="w-12 h-6 bg-accent-green rounded-full relative" onClick={() => toast.success('Local Secure Storage policy updated.')}>
-                <span className="absolute right-1 top-1 w-4 h-4 bg-white rounded-full"></span>
-              </button>
+          <div className="p-4 flex items-center justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold text-white">
+                Exclude Simulated Incidents from Overview
+              </p>
+              <p className="text-[11px] text-[#7E8B9B] mt-0.5">
+                Filter out events tagged <span className="font-mono text-[#D0D8E2]">SIM</span> from Command Overview KPIs and charts.
+              </p>
             </div>
-            <div className="flex items-center justify-between p-4 bg-primary-900/50 rounded-xl border border-border/50 opacity-50">
-              <div>
-                <p className="font-medium text-white">Centralized Cloud Sync (Clearance Required)</p>
-                <p className="text-sm text-gray-400">Sync cases and evidence with central SOC servers.</p>
-              </div>
-              <button className="w-12 h-6 bg-primary-700 rounded-full relative cursor-not-allowed" onClick={() => toast.error('Access Denied: Level 4 clearance required for Cloud Sync.')}>
-                <span className="absolute left-1 top-1 w-4 h-4 bg-gray-400 rounded-full"></span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={preferences.hideSimulated}
+              onClick={() => {
+                updatePreferences({ hideSimulated: !preferences.hideSimulated });
+                toast.success('Updated simulation filter.');
+              }}
+              className={`h-7 px-3 font-mono text-[10px] uppercase font-semibold border shrink-0 transition-colors ${
+                preferences.hideSimulated
+                  ? 'bg-[#0F62FE]/20 border-[#0F62FE] text-[#4589FF]'
+                  : 'bg-[#0B0F14] border-[#384658] text-[#7E8B9B]'
+              }`}
+            >
+              {preferences.hideSimulated ? 'LIVE ONLY' : 'SHOW ALL'}
+            </button>
+          </div>
+
+          <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold text-white">Default Offense Owner</p>
+              <p className="text-[11px] text-[#7E8B9B] mt-0.5">
+                Assigned automatically to newly ingested cases.
+              </p>
+            </div>
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                value={assigneeInput}
+                onChange={(e) => setAssigneeInput(e.target.value)}
+                placeholder="Analyst / Badge ID"
+                className="h-8 bg-[#0B0F14] border border-[#26303D] px-3 text-xs font-mono text-white"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  updatePreferences({ defaultAssignee: assigneeInput.trim() || 'Unassigned' });
+                  toast.success('Default owner updated.');
+                }}
+                className="h-8 px-3 bg-[#0F62FE] hover:bg-[#0353E9] text-white text-[10px] font-mono uppercase font-semibold"
+              >
+                Save
               </button>
             </div>
           </div>
         </div>
+      </section>
 
-        <hr className="border-border" />
-
-        <div>
-          <h2 className="text-lg font-semibold text-white mb-4">Data Destruction</h2>
-          <div className="p-4 bg-accent-red/5 border border-accent-red/20 rounded-xl flex items-center justify-between">
-            <div>
-              <p className="font-medium text-accent-red">Purge Local Cache</p>
-              <p className="text-sm text-gray-400">Permanently wipe all locally saved investigations and threat telemetry.</p>
-            </div>
-            <button 
+      {/* Backup & Portability */}
+      <section className="soc-panel overflow-hidden">
+        <div className="h-9 px-4 border-b border-[#26303D] bg-[#181F29] flex items-center justify-between">
+          <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-[#E6EBF1]">
+            Backup &amp; Portability
+          </h2>
+          <span className="text-[10px] font-mono text-[#7E8B9B] tabular">
+            {threats.length} RECORD(S) IN LOCALSTORE
+          </span>
+        </div>
+        <div className="p-4 space-y-3">
+          <p className="text-xs text-[#9AA6B5]">
+            Records persist locally in browser storage. Export JSON snapshots to migrate between workstations or recover deleted queues.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
               onClick={() => {
-                localStorage.removeItem('aegis_threats');
-                toast.success('Local cache purged. Terminating active sessions...');
-                setTimeout(() => window.location.reload(), 1500);
+                exportThreatsJson(threats);
+                toast.success('Exported JSON snapshot.');
               }}
-              className="px-4 py-2 bg-accent-red/10 text-accent-red hover:bg-accent-red hover:text-white transition-colors border border-accent-red/50 rounded-lg text-sm font-medium"
+              className="h-8 px-3.5 bg-[#181F29] hover:bg-[#222B38] border border-[#384658] text-[11px] font-mono uppercase text-white"
+            >
+              Export JSON
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (threats.length === 0) {
+                  toast.error('No records to export.');
+                  return;
+                }
+                exportThreatsCsv(threats);
+                toast.success('Exported CSV ledger.');
+              }}
+              className="h-8 px-3.5 bg-[#181F29] hover:bg-[#222B38] border border-[#384658] text-[11px] font-mono uppercase text-white"
+            >
+              Export CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="h-8 px-3.5 bg-[#0F62FE]/15 hover:bg-[#0F62FE]/25 border border-[#0F62FE]/50 text-[11px] font-mono uppercase text-[#4589FF]"
+            >
+              Import JSON Backup
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void handleImportJson(file);
+                e.target.value = '';
+              }}
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Purge Zone */}
+      <section className="soc-panel border-[#DA1E28]/40 overflow-hidden">
+        <div className="h-9 px-4 border-b border-[#DA1E28]/30 bg-[#DA1E28]/10 flex items-center">
+          <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-[#FA4D56]">
+            Data Retention / Purge Zone
+          </h2>
+        </div>
+        <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold text-white">Purge Local Case Store</p>
+            <p className="text-[11px] text-[#7E8B9B] mt-0.5">
+              Permanently wipes all locally stored cases, analyst notes, and custody hash chains from this terminal.
+            </p>
+          </div>
+          {confirmPurge ? (
+            <div className="flex gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  clearThreats();
+                  setConfirmPurge(false);
+                  toast.success('Local store purged.');
+                }}
+                className="h-8 px-3 bg-[#DA1E28] text-white text-[11px] font-mono uppercase font-bold"
+              >
+                Confirm Purge
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmPurge(false)}
+                className="h-8 px-3 bg-[#181F29] border border-[#384658] text-[11px] font-mono uppercase text-[#D0D8E2]"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmPurge(true)}
+              className="h-8 px-3.5 bg-[#DA1E28]/10 hover:bg-[#DA1E28] border border-[#DA1E28]/50 text-[#FA4D56] hover:text-white text-[11px] font-mono uppercase font-semibold shrink-0 transition-colors"
             >
               Initiate Purge
             </button>
-          </div>
+          )}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

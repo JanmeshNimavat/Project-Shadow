@@ -1,99 +1,415 @@
 "use client";
 
-import { useThreats } from '../../../hooks/useThreats';
+import { useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { toast } from 'sonner';
+import {
+  computeSha256Hex,
+  verifyCustodyChain,
+  type CustodyAction,
+} from '@repo/shared';
+import { useThreats } from '../../../hooks/useThreats';
+
+const CUSTODY_ACTIONS: CustodyAction[] = [
+  'Verified',
+  'Transferred',
+  'Exported',
+  'Archived',
+];
 
 export default function EvidencePage() {
-  const { threats } = useThreats();
+  const { threats, addThreat, addEvidenceToCase, appendCustodyLog } = useThreats();
+  const [selectedCaseId, setSelectedCaseId] = useState<string>('');
+  const [verifyResults, setVerifyResults] = useState<
+    Record<string, { valid: boolean; message: string }>
+  >({});
+  const [uploadTargetCaseId, setUploadTargetCaseId] = useState<string>('');
+  const [custodyAction, setCustodyAction] = useState<CustodyAction>('Verified');
+  const [custodyNote, setCustodyNote] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const allArtifacts = useMemo(
+    () =>
+      threats.flatMap((t) =>
+        (t.evidence ?? []).map((ev) => ({
+          ...ev,
+          threatType: t.threatType,
+          classification: t.classification,
+        })),
+      ),
+    [threats],
+  );
+
+  const activeCase = useMemo(() => {
+    if (selectedCaseId) {
+      return threats.find((t) => t.id === selectedCaseId) ?? threats[0] ?? null;
+    }
+    return threats[0] ?? null;
+  }, [threats, selectedCaseId]);
+
+  const handleUploadFile = async (file: File) => {
+    try {
+      const buffer = await file.arrayBuffer();
+      const sha256 = await computeSha256Hex(buffer);
+      const isTextLike =
+        file.type.startsWith('text/') ||
+        /\.(txt|log|csv|json|xml|sql|ps1|sh|py|js|ts|eml|yml|yaml)$/i.test(file.name);
+      let contentPreview: string;
+      if (isTextLike) {
+        contentPreview = new TextDecoder('utf-8', { fatal: false }).decode(
+          buffer.slice(0, 50_000),
+        );
+        if (buffer.byteLength > 50_000) {
+          contentPreview = contentPreview.slice(0, 49_850) + `\n\n[Truncated at 50000 bytes; SHA-256 covers the full ${file.size} byte file.]`;
+        }
+      } else {
+        contentPreview = `[Binary evidence file: ${file.name} (${file.size} bytes, MIME ${file.type || 'application/octet-stream'})]`;
+      }
+
+      const targetId = uploadTargetCaseId || activeCase?.id;
+      if (targetId && threats.some((t) => t.id === targetId)) {
+        await addEvidenceToCase(targetId, {
+          fileName: file.name,
+          mimeType: file.type || 'application/octet-stream',
+          sizeBytes: file.size,
+          sha256,
+          source: 'manual-upload',
+          contentPreview,
+        });
+        setSelectedCaseId(targetId);
+        toast.success(`Hashed & attached ${file.name} to ${targetId}.`);
+      } else {
+        const created = await addThreat({
+          type: 'Suspicious File',
+          classification: 'Suspicious',
+          confidenceScore: 50,
+          threatType: `Evidence Upload: ${file.name}`,
+          analysis: 'Uploaded directly to Evidence Vault. Run ATI Engine for classification.',
+          indicators: [`sha256:${sha256}`],
+          recommendation: 'Verify provenance and submit text/logs to ATI Engine if further triage is required.',
+          rawArtifact: contentPreview,
+          fileName: file.name,
+          mimeType: file.type || 'application/octet-stream',
+          sizeBytes: file.size,
+          sha256,
+          analysisSource: 'manual-entry',
+        });
+        setSelectedCaseId(created.id);
+        toast.success(`Created ${created.id} with verified SHA-256 digest.`);
+      }
+    } catch {
+      toast.error('Failed to hash or record uploaded artifact.');
+    }
+  };
+
+  const handleVerifyChain = async (caseId: string) => {
+    const target = threats.find((t) => t.id === caseId);
+    if (!target) return;
+    const chainCheck = await verifyCustodyChain(target.custodyChain ?? []);
+
+    if (!chainCheck.valid) {
+      setVerifyResults((prev) => ({
+        ...prev,
+        [caseId]: {
+          valid: false,
+          message: chainCheck.reason ?? 'Custody chain verification failed.',
+        },
+      }));
+      toast.error(`INTEGRITY ALERT on ${caseId}: ${chainCheck.reason}`);
+      return;
+    }
+
+    let contentNote = '';
+    if (
+      target.rawArtifact &&
+      target.sha256 &&
+      !target.rawArtifact.includes('[Truncated at ')
+    ) {
+      const isBinaryPreview =
+        target.rawArtifact.startsWith('[Binary evidence file:') ||
+        target.rawArtifact.startsWith('Binary File Metadata:');
+      if (isBinaryPreview) {
+        contentNote = ' (binary bytes stored externally; digest metadata preserved)';
+      } else {
+        const recomputed = await computeSha256Hex(target.rawArtifact);
+        if (recomputed !== target.sha256.toLowerCase()) {
+          setVerifyResults((prev) => ({
+            ...prev,
+            [caseId]: {
+              valid: false,
+              message: 'Stored artifact content digest does not match recorded SHA-256.',
+            },
+          }));
+          toast.error(`Hash mismatch on ${caseId}.`);
+          return;
+        }
+        contentNote = ' + full content digest matched';
+      }
+    } else if (target.rawArtifact?.includes('[Truncated at ')) {
+      contentNote = ' (truncated preview; full-file SHA-256 recorded at ingest)';
+    }
+
+    setVerifyResults((prev) => ({
+      ...prev,
+      [caseId]: {
+        valid: true,
+        message: `VERIFIED: ${(target.custodyChain ?? []).length} hash-chained event(s) intact${contentNote}.`,
+      },
+    }));
+    toast.success(`Custody chain intact for ${caseId}.`);
+  };
+
+  const handleAppendEvent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeCase) return;
+    const note = custodyNote.trim() || `Manual custody action: ${custodyAction}`;
+    await appendCustodyLog(activeCase.id, custodyAction, note);
+    setCustodyNote('');
+    toast.success(`Appended "${custodyAction}" event.`);
+  };
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500 pb-16">
-      <div className="flex justify-between items-end border-b border-border/50 pb-6">
+    <div className="space-y-4 pb-8">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-3 border-b border-[#26303D]">
         <div>
-          <h1 className="text-3xl font-display font-bold tracking-tight text-white mb-2">Chain of Custody</h1>
-          <p className="text-gray-400 text-sm">Immutable evidence records and cryptographic artifacts.</p>
+          <h1 className="text-lg font-semibold tracking-tight text-white">
+            Evidence Vault &amp; Chain of Custody
+          </h1>
+          <p className="text-[11px] font-mono text-[#7E8B9B] mt-0.5 tabular">
+            ALGORITHM: WEB CRYPTO SHA-256 · LINKED EVENT LEDGER · ARTIFACTS: {allArtifacts.length}
+          </p>
         </div>
-        <button onClick={() => toast.promise(new Promise((r) => setTimeout(r, 1000)), { loading: 'Encrypting artifact...', success: 'Artifact uploaded to secure vault.'})} className="flex items-center gap-2 px-4 py-2 rounded-full bg-accent-blue hover:bg-accent-blue/90 text-white text-sm font-bold shadow-[0_0_15px_rgba(59,130,246,0.4)] transition-all">
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-          </svg>
-          Upload Artifact
-        </button>
+        <div className="flex flex-col sm:flex-row gap-2 no-print">
+          {threats.length > 0 && (
+            <select
+              aria-label="Target case for artifact upload"
+              value={uploadTargetCaseId}
+              onChange={(e) => setUploadTargetCaseId(e.target.value)}
+              className="h-8 bg-[#0B0F14] border border-[#26303D] rounded-[2px] px-2.5 text-[11px] font-mono text-[#D0D8E2]"
+            >
+              <option value="">TARGET: ACTIVE CASE</option>
+              {threats.map((t) => (
+                <option key={t.id} value={t.id}>{t.id}</option>
+              ))}
+            </select>
+          )}
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="h-8 px-3.5 bg-[#0F62FE] hover:bg-[#0353E9] text-white text-[11px] font-mono font-semibold uppercase tracking-[0.06em] rounded-[2px]"
+          >
+            + Hash &amp; Ingest File
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void handleUploadFile(file);
+              e.target.value = '';
+            }}
+          />
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="col-span-1 space-y-6">
-          <div className="bg-primary-800/80 backdrop-blur-md rounded-2xl border border-border shadow-lg p-6">
-            <h3 className="text-lg font-semibold text-white border-b border-border/50 pb-4 mb-6 flex items-center gap-2">
-              <svg className="w-5 h-5 text-accent-purple" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-              </svg>
-              Chain of Custody
-            </h3>
-            <div className="space-y-6">
-              {threats.length === 0 ? (
-                <p className="text-sm text-gray-500">No active chains of custody.</p>
-              ) : (
-                threats.map((threat) => (
-                  <div key={`chain-${threat.id}`} className="relative pl-6 border-l border-accent-blue/30">
-                    <div className="absolute -left-[5px] top-1.5 w-2.5 h-2.5 bg-accent-blue rounded-full shadow-[0_0_8px_rgba(59,130,246,0.6)]"></div>
-                    <div className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1">
-                      {new Date(threat.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </div>
-                    <div className="text-sm text-white font-medium">Artifact EV-{threat.id.split('-')[2]} secured</div>
-                    <div className="text-xs text-gray-500 mt-1">Source: ATI Engine</div>
-                  </div>
-                ))
-              )}
-            </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Custody Ledger */}
+        <section className="lg:col-span-4 soc-panel flex flex-col">
+          <div className="h-9 px-4 border-b border-[#26303D] bg-[#181F29] flex items-center justify-between">
+            <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-[#E6EBF1]">
+              Custody Hash Ledger
+            </h2>
+            {activeCase && (
+              <button
+                type="button"
+                onClick={() => void handleVerifyChain(activeCase.id)}
+                className="h-6 px-2 bg-[#24A148]/15 hover:bg-[#24A148]/25 border border-[#24A148]/50 text-[#42BE65] text-[10px] font-mono uppercase no-print"
+              >
+                Verify Chain
+              </button>
+            )}
           </div>
-        </div>
 
-        <div className="col-span-1 lg:col-span-2 bg-primary-800/80 backdrop-blur-md rounded-2xl border border-border shadow-lg flex flex-col overflow-hidden">
+          <div className="p-4 space-y-3 flex-1">
+            {!activeCase ? (
+              <p className="font-mono text-xs text-[#7E8B9B] py-8 text-center">
+                NO ACTIVE CHAINS RECORDED
+              </p>
+            ) : (
+              <>
+                <select
+                  aria-label="Select case timeline"
+                  value={activeCase.id}
+                  onChange={(e) => setSelectedCaseId(e.target.value)}
+                  className="w-full h-8 bg-[#0B0F14] border border-[#26303D] px-2.5 text-[11px] font-mono text-white"
+                >
+                  {threats.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.id} — {t.threatType}
+                    </option>
+                  ))}
+                </select>
+
+                {verifyResults[activeCase.id] && (
+                  <div
+                    className={`p-2.5 border text-[11px] font-mono ${
+                      verifyResults[activeCase.id]!.valid
+                        ? 'bg-[#24A148]/10 border-[#24A148]/40 text-[#42BE65]'
+                        : 'bg-[#DA1E28]/10 border-[#DA1E28]/40 text-[#FA4D56]'
+                    }`}
+                  >
+                    {verifyResults[activeCase.id]!.message}
+                  </div>
+                )}
+
+                <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                  {(activeCase.custodyChain ?? []).length === 0 ? (
+                    <p className="text-[11px] font-mono text-[#5C6A7B]">
+                      Legacy record — no chained events recorded prior to v2.
+                    </p>
+                  ) : (
+                    activeCase.custodyChain.map((event) => (
+                      <div
+                        key={event.id}
+                        className="p-2.5 bg-[#0B0F14] border border-[#1C2430] border-l-2 border-l-[#0F62FE] space-y-1"
+                      >
+                        <div className="flex justify-between text-[10px] font-mono">
+                          <span className="text-[#4589FF] font-semibold uppercase">{event.action}</span>
+                          <span className="text-[#6A788A] tabular">
+                            {new Date(event.timestamp).toISOString().replace('T', ' ').slice(0, 19)}Z
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#E6EBF1]">{event.note || event.action}</p>
+                        <div className="text-[9px] font-mono text-[#6A788A] space-y-0.5 pt-1 border-t border-[#1C2430]">
+                          <p>ACTOR: {event.actor}</p>
+                          <p className="truncate text-[#08BDBA]">HASH: {event.eventHash}</p>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <form onSubmit={(e) => void handleAppendEvent(e)} className="space-y-2 pt-3 border-t border-[#26303D] no-print">
+                  <div className="flex gap-1.5">
+                    <select
+                      value={custodyAction}
+                      onChange={(e) => setCustodyAction(e.target.value as CustodyAction)}
+                      className="h-8 bg-[#0B0F14] border border-[#26303D] px-2 text-[11px] font-mono text-white"
+                    >
+                      {CUSTODY_ACTIONS.map((a) => (
+                        <option key={a} value={a}>{a.toUpperCase()}</option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      value={custodyNote}
+                      onChange={(e) => setCustodyNote(e.target.value)}
+                      placeholder="Log note..."
+                      className="flex-1 h-8 bg-[#0B0F14] border border-[#26303D] px-2.5 text-xs font-mono text-white"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="h-8 w-full bg-[#181F29] hover:bg-[#222B38] border border-[#384658] text-[10px] font-mono uppercase tracking-wider text-white"
+                  >
+                    Append Chained Event
+                  </button>
+                </form>
+              </>
+            )}
+          </div>
+        </section>
+
+        {/* Evidence Inventory Table */}
+        <section className="lg:col-span-8 soc-panel overflow-hidden flex flex-col">
+          <div className="h-9 px-4 border-b border-[#26303D] bg-[#181F29] flex items-center justify-between">
+            <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-[#E6EBF1]">
+              Evidence Inventory ({allArtifacts.length})
+            </h2>
+            <span className="hidden sm:inline text-[10px] font-mono text-[#7E8B9B]">
+              CLIENT STORAGE · MIGRATE TO POSTGRES FOR LEGAL ADMISSIBILITY
+            </span>
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-primary-900/50">
-                  <th className="px-6 py-4 text-xs font-semibold text-gray-400 uppercase tracking-wider border-b border-border">Artifact ID</th>
-                  <th className="px-6 py-4 text-xs font-semibold text-gray-400 uppercase tracking-wider border-b border-border">Type</th>
-                  <th className="px-6 py-4 text-xs font-semibold text-gray-400 uppercase tracking-wider border-b border-border">SHA-256 Hash</th>
-                  <th className="px-6 py-4 text-xs font-semibold text-gray-400 uppercase tracking-wider border-b border-border">Status</th>
+                <tr className="bg-[#0E131A] border-b border-[#26303D] text-[10px] font-mono uppercase tracking-[0.08em] text-[#7E8B9B]">
+                  <th className="px-3 py-2 font-semibold">Artifact / Case</th>
+                  <th className="px-3 py-2 font-semibold">Filename / Size</th>
+                  <th className="px-3 py-2 font-semibold">SHA-256 Digest</th>
+                  <th className="px-3 py-2 font-semibold text-right">Integrity</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
-                {threats.length === 0 ? (
+              <tbody className="divide-y divide-[#1C2430] text-xs">
+                {allArtifacts.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-6 py-12 text-center text-gray-500 text-sm">
-                      Vault is empty. Analyze new threats to automatically secure evidence artifacts.
+                    <td colSpan={4} className="px-4 py-12 text-center font-mono text-xs text-[#7E8B9B]">
+                      VAULT EMPTY — INGEST A FILE OR ANALYZE AN ARTIFACT
                     </td>
                   </tr>
                 ) : (
-                  threats.map((threat) => (
-                    <tr key={threat.id} onClick={() => toast.info(`Viewing hash details for EV-2026-${threat.id.split('-')[2]}`)} className="hover:bg-white/[0.02] transition-colors group cursor-pointer">
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-white group-hover:text-accent-blue transition-colors">
-                        EV-2026-{threat.id.split('-')[2]}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
-                        {threat.threatType === 'SQL Injection' ? 'Database Dump (.sql)' : 'Network Capture (.pcap)'}
-                      </td>
-                      <td className="px-6 py-4 text-xs text-gray-500 font-mono truncate max-w-[200px]">
-                        {threat.id.replace(/-/g, '')}eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="px-2.5 py-1 rounded-full text-xs font-medium border border-[#10B981]/20 text-[#10B981] bg-[#10B981]/10 flex items-center gap-1 w-max">
-                          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                          </svg>
-                          Verified
-                        </span>
-                      </td>
-                    </tr>
-                  ))
+                  allArtifacts.map((ev) => {
+                    const result = verifyResults[ev.caseId];
+                    return (
+                      <tr
+                        key={ev.id}
+                        onClick={() => setSelectedCaseId(ev.caseId)}
+                        className={`hover:bg-[#181F29] transition-colors cursor-pointer ${
+                          activeCase?.id === ev.caseId ? 'bg-[#0F62FE]/10' : ''
+                        }`}
+                      >
+                        <td className="px-3 py-2.5 whitespace-nowrap font-mono">
+                          <div className="text-white font-medium">{ev.id}</div>
+                          <Link
+                            href={`/cases?id=${encodeURIComponent(ev.caseId)}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="text-[10px] text-[#4589FF] hover:underline"
+                          >
+                            {ev.caseId}
+                          </Link>
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <div className="text-[#D0D8E2] truncate max-w-[180px]">{ev.fileName}</div>
+                          <div className="text-[10px] font-mono text-[#7E8B9B] tabular">
+                            {ev.mimeType} · {ev.sizeBytes.toLocaleString()} B
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 font-mono text-[10px] text-[#08BDBA]">
+                          <div className="flex items-center gap-2 max-w-[260px]">
+                            <span className="truncate">{ev.sha256}</span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void navigator.clipboard.writeText(ev.sha256);
+                                toast.success('Copied SHA-256.');
+                              }}
+                              className="px-1.5 py-0.5 border border-[#384658] bg-[#181F29] text-[9px] text-[#D0D8E2] hover:text-white shrink-0"
+                            >
+                              COPY
+                            </button>
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 whitespace-nowrap text-right">
+                          <span
+                            className={`px-1.5 py-0.5 text-[10px] font-mono uppercase border rounded-[2px] ${
+                              result && !result.valid
+                                ? 'border-[#DA1E28]/50 text-[#FA4D56] bg-[#DA1E28]/15'
+                                : 'border-[#24A148]/50 text-[#42BE65] bg-[#24A148]/15'
+                            }`}
+                          >
+                            {result ? (result.valid ? 'Verified' : 'Tampered') : 'Hashed'}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );

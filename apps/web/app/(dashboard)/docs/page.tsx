@@ -1,59 +1,103 @@
 export default function DocsPage() {
   return (
-    <div className="max-w-4xl mx-auto space-y-12 animate-in fade-in duration-500 pb-16">
-      <div className="space-y-4">
-        <h1 className="text-4xl font-display font-bold tracking-tight text-white flex items-center gap-3">
-          <svg className="w-10 h-10 text-accent-blue" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-          </svg>
-          Aegis Documentation
+    <div className="max-w-4xl space-y-4 pb-8">
+      <div className="pb-3 border-b border-[#26303D]">
+        <h1 className="text-lg font-semibold tracking-tight text-white">
+          Technical Operations Manual
         </h1>
-        <p className="text-xl text-gray-400">Everything you need to know about the Aegis Cyber Intelligence Platform.</p>
+        <p className="text-[11px] font-mono text-[#7E8B9B] mt-0.5">
+          AEGIS ARCHITECTURE · ANALYSIS PIPELINE · CUSTODY INTEGRITY · PRIVACY
+        </p>
       </div>
 
-      <div className="prose prose-invert prose-blue max-w-none space-y-8">
-        <section className="bg-primary-800/50 border border-border rounded-2xl p-8 shadow-sm">
-          <h2 className="text-2xl font-bold text-white mb-4 flex items-center gap-2">
-            <svg className="w-6 h-6 text-accent-purple" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-            </svg>
-            Getting Started
+      <section className="soc-panel overflow-hidden">
+        <div className="h-9 px-4 border-b border-[#26303D] bg-[#181F29] flex items-center">
+          <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-[#E6EBF1]">
+            01 // Dual-Mode Threat Analysis Pipeline
           </h2>
-          <p className="text-gray-300 leading-relaxed mb-4">
-            Aegis is a next-generation security operations platform powered by NVIDIA AI. It is designed to rapidly ingest, analyze, and remediate cyber threats across multiple attack vectors.
+        </div>
+        <div className="p-4 space-y-3 text-xs text-[#C2CCD8] leading-relaxed">
+          <p>
+            The <strong className="text-white">ATI Engine</strong> combines deterministic static analysis with optional cloud LLM inference:
           </p>
-          <ul className="list-disc pl-5 space-y-2 text-gray-300">
-            <li><strong>Guest Mode:</strong> You are currently able to use the platform without an account. All data is stored locally in your browser to preserve privacy.</li>
-            <li><strong>AI Analyzer:</strong> Navigate to the AI Analyzer to paste logs, hashes, or PCAP data. The SENTINEL AI will instantly categorize it.</li>
-            <li><strong>Reporting:</strong> Use the "Export Report" button in the top right to generate a pristine PDF of your current dashboard.</li>
-          </ul>
-        </section>
-
-        <section className="bg-primary-800/50 border border-border rounded-2xl p-8 shadow-sm">
-          <h2 className="text-2xl font-bold text-white mb-4">Understanding Threat Classifications</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
-            <div className="p-4 bg-accent-red/10 border border-accent-red/20 rounded-xl">
-              <h3 className="text-accent-red font-bold mb-2">Malicious</h3>
-              <p className="text-sm text-gray-300">Confirmed threat with active indicators of compromise (IOCs). Immediate isolation and remediation required.</p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="p-3 bg-[#0B0F14] border border-[#26303D] border-l-2 border-l-[#0F62FE]">
+              <div className="font-mono text-[10px] text-[#4589FF] uppercase font-semibold mb-1">
+                Cloud AI · NVIDIA NIM (Llama 3.1 70B)
+              </div>
+              <p className="text-[11px] text-[#A8B3C2]">
+                Requires Clerk authentication and server-side <code className="font-mono text-[#08BDBA]">NVIDIA_API_KEY</code>. Untrusted payloads are sandboxed in <code className="font-mono">&lt;UNTRUSTED_ARTIFACT&gt;</code> tags, rate-limited, and Zod-validated.
+              </p>
             </div>
-            <div className="p-4 bg-yellow-500/10 border border-yellow-500/20 rounded-xl">
-              <h3 className="text-yellow-500 font-bold mb-2">Suspicious</h3>
-              <p className="text-sm text-gray-300">Anomalous behavior that deviates from baseline. Requires human review by a Level 2 SOC Analyst.</p>
-            </div>
-            <div className="p-4 bg-accent-green/10 border border-accent-green/20 rounded-xl">
-              <h3 className="text-accent-green font-bold mb-2">Benign</h3>
-              <p className="text-sm text-gray-300">Normal system behavior or known safe files. No further action required.</p>
+            <div className="p-3 bg-[#0B0F14] border border-[#26303D] border-l-2 border-l-[#F1C21B]">
+              <div className="font-mono text-[10px] text-[#F1C21B] uppercase font-semibold mb-1">
+                Local Heuristic Engine (Offline-Safe)
+              </div>
+              <p className="text-[11px] text-[#A8B3C2]">
+                Executes strictly in-browser for guests or when cloud AI is offline. Extracts IPv4, URLs, domains, emails, MD5/SHA-1/SHA-256, CVEs, Event IDs, and LOLBins, then maps matches to MITRE ATT&amp;CK IDs.
+              </p>
             </div>
           </div>
-        </section>
-        
-        <section className="bg-primary-800/50 border border-border rounded-2xl p-8 shadow-sm">
-          <h2 className="text-2xl font-bold text-white mb-4">Architecture & Privacy</h2>
-          <p className="text-gray-300 leading-relaxed mb-4">
-            Aegis operates on a strictly localized architecture for Guest users. No investigation data leaves your browser unless you explicitly export it. The AI inference is routed securely through NVIDIA NIM gateways with zero-retention policies.
-          </p>
-        </section>
-      </div>
+        </div>
+      </section>
+
+      <section className="soc-panel overflow-hidden">
+        <div className="h-9 px-4 border-b border-[#26303D] bg-[#181F29] flex items-center">
+          <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-[#E6EBF1]">
+            02 // Severity Classification Matrix
+          </h2>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#26303D] text-xs">
+          <div className="p-4 border-l-2 border-l-[#DA1E28] md:border-l-0">
+            <span className="inline-block px-1.5 py-0.5 text-[10px] font-mono uppercase font-semibold bg-[#DA1E28]/15 text-[#FA4D56] border border-[#DA1E28]/50 mb-2">
+              Malicious / Critical
+            </span>
+            <p className="text-[11px] text-[#A8B3C2]">
+              High-confidence exploit, ransomware, credential dumping, or active compromise indicators requiring immediate isolation and credential rotation.
+            </p>
+          </div>
+          <div className="p-4">
+            <span className="inline-block px-1.5 py-0.5 text-[10px] font-mono uppercase font-semibold bg-[#FF832B]/15 text-[#FF9D57] border border-[#FF832B]/50 mb-2">
+              Suspicious / High
+            </span>
+            <p className="text-[11px] text-[#A8B3C2]">
+              Anomalous behavior or unverified indicators requiring Tier-2 analyst triage and threat-feed correlation.
+            </p>
+          </div>
+          <div className="p-4">
+            <span className="inline-block px-1.5 py-0.5 text-[10px] font-mono uppercase font-semibold bg-[#24A148]/15 text-[#42BE65] border border-[#24A148]/50 mb-2">
+              Benign / Low
+            </span>
+            <p className="text-[11px] text-[#A8B3C2]">
+              No malicious signatures matched. Escalate manually when artifacts originate from untrusted channels.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="soc-panel overflow-hidden">
+        <div className="h-9 px-4 border-b border-[#26303D] bg-[#181F29] flex items-center">
+          <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-[#E6EBF1]">
+            03 // Evidence Hashing, Exports &amp; Data Residency
+          </h2>
+        </div>
+        <div className="p-4 space-y-3 text-xs text-[#C2CCD8] leading-relaxed">
+          <ul className="space-y-2 text-[11px] text-[#A8B3C2] list-disc pl-5">
+            <li>
+              <strong className="text-white">SHA-256 Chain of Custody:</strong> All artifacts and custody transitions (Captured, Analyzed, Status Changed, Transferred, Note Added, Exported, Verified) are chained via Web Crypto SHA-256. Click <em>Verify Chain</em> in Evidence Vault to detect altered or missing events.
+            </li>
+            <li>
+              <strong className="text-white">Formula-Safe Exports:</strong> CSV exports escape RFC 4180 quotes and neutralize spreadsheet formula prefixes (<code className="font-mono text-[#08BDBA]">= + - @</code>). Print / Save PDF uses a clean light-mode print stylesheet.
+            </li>
+            <li>
+              <strong className="text-white">Threat Advisories:</strong> Public RSS feeds from CISA and BleepingComputer are fetched server-side from an explicit allowlist (<code className="font-mono text-[#08BDBA]">/api/intel</code>) and matched against workspace IOCs.
+            </li>
+          </ul>
+          <div className="p-3 bg-[#F1C21B]/10 border border-[#F1C21B]/30 text-[11px] text-[#F1C21B] font-mono">
+            PRIVACY &amp; STORAGE NOTE: Cases persist in browser localStorage (local-first prototype). For multi-analyst collaboration and court-admissible immutable logging, back Aegis with PostgreSQL + server-side audit storage. Cloud AI mode transmits submitted artifacts to NVIDIA NIM.
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
