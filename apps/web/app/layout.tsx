@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.json",
 };
 
-// Tiny synchronous bootstrap script to apply saved theme/zoom before first paint (zero flash).
+// Tiny synchronous bootstrap script to apply saved theme/font/zoom before first paint (zero flash).
 const THEME_BOOT_SCRIPT = `
 try {
   var raw = localStorage.getItem('aegis_threats');
@@ -24,10 +24,22 @@ try {
     var parsed = JSON.parse(raw);
     var ap = parsed && parsed.state && parsed.state.appearance;
     if (ap) {
-      if (ap.theme) {
-        var tMap = {'qradar-dark':'obsidian-blue','splunk-midnight':'abyssal-teal','carbon-light':'daylight-slate'};
-        root.setAttribute('data-theme', tMap[ap.theme] || ap.theme);
-      }
+      var tMap = {'qradar-dark':'obsidian-blue','splunk-midnight':'abyssal-teal','carbon-light':'daylight-slate'};
+      var fMap = {'ibm-sans':'enterprise-sans'};
+      var fonts = {
+        'enterprise-sans': '"Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif',
+        'geometric': '"Inter", "Aptos", "Helvetica Neue", Arial, system-ui, sans-serif',
+        'editorial': 'Georgia, "Cambria", "Times New Roman", serif',
+        'terminal-mono': '"Cascadia Mono", "Consolas", ui-monospace, SFMono-Regular, monospace',
+        'readable': 'Verdana, "Tahoma", "Segoe UI", sans-serif'
+      };
+      var theme = tMap[ap.theme] || ap.theme || 'obsidian-blue';
+      var isLight = theme === 'daylight-slate';
+      root.setAttribute('data-theme', theme);
+      root.classList.toggle('dark', !isLight);
+      root.style.colorScheme = isLight ? 'light' : 'dark';
+      var fk = fMap[ap.font] || ap.font;
+      if (fonts[fk]) root.style.setProperty('--font-active', fonts[fk]);
       if (ap.radius) root.setAttribute('data-radius', ap.radius);
       if (ap.density) root.setAttribute('data-density', ap.density);
       if (ap.bgPattern) root.setAttribute('data-pattern', ap.bgPattern);

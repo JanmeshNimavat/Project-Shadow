@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import {
+  defangIOC,
   extractIOCs,
   type ArtifactType,
   type CaseStatus,
@@ -40,8 +41,17 @@ function CasesContent() {
   } = useThreats();
 
   const [query, setQuery] = useState(searchParams.get('q') ?? '');
-  const [statusFilter, setStatusFilter] = useState<'All' | CaseStatus>('All');
-  const [severityFilter, setSeverityFilter] = useState<'All' | ThreatClassification>('All');
+  const [statusFilter, setStatusFilter] = useState<'All' | CaseStatus>(() => {
+    const s = searchParams.get('status');
+    return s && STATUSES.includes(s as CaseStatus) ? (s as CaseStatus) : 'All';
+  });
+  const [severityFilter, setSeverityFilter] = useState<'All' | ThreatClassification>(() => {
+    const sev = searchParams.get('severity');
+    return sev && SEVERITIES.includes(sev as ThreatClassification)
+      ? (sev as ThreatClassification)
+      : 'All';
+  });
+  const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'score' | 'severity'>('newest');
   const [selectedId, setSelectedId] = useState<string | null>(searchParams.get('id'));
   const [showNewModal, setShowNewModal] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -63,8 +73,14 @@ function CasesContent() {
   useEffect(() => {
     const q = searchParams.get('q');
     const id = searchParams.get('id');
+    const s = searchParams.get('status');
+    const sev = searchParams.get('severity');
     if (q !== null) setQuery(q);
     if (id !== null) setSelectedId(id);
+    if (s && STATUSES.includes(s as CaseStatus)) setStatusFilter(s as CaseStatus);
+    if (sev && SEVERITIES.includes(sev as ThreatClassification)) {
+      setSeverityFilter(sev as ThreatClassification);
+    }
   }, [searchParams]);
 
   const selectedCase = useMemo(
@@ -89,7 +105,7 @@ function CasesContent() {
 
   const filteredThreats = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return threats.filter((t) => {
+    const list = threats.filter((t) => {
       if (statusFilter !== 'All' && t.status !== statusFilter) return false;
       if (severityFilter !== 'All' && t.classification !== severityFilter) return false;
       if (!q) return true;
@@ -103,7 +119,21 @@ function CasesContent() {
         t.indicators.some((ioc) => ioc.toLowerCase().includes(q))
       );
     });
-  }, [threats, query, statusFilter, severityFilter]);
+    const sevRank: Record<ThreatClassification, number> = {
+      Malicious: 3,
+      Suspicious: 2,
+      Benign: 1,
+    };
+    return [...list].sort((a, b) => {
+      if (sortBy === 'oldest') return new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime();
+      if (sortBy === 'score') return b.confidenceScore - a.confidenceScore;
+      if (sortBy === 'severity') {
+        const diff = sevRank[b.classification] - sevRank[a.classification];
+        return diff !== 0 ? diff : b.confidenceScore - a.confidenceScore;
+      }
+      return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
+    });
+  }, [threats, query, statusFilter, severityFilter, sortBy]);
 
   const handleExportCsv = () => {
     if (filteredThreats.length === 0) {
@@ -232,6 +262,19 @@ function CasesContent() {
                 <option key={s} value={s}>{s.toUpperCase()}</option>
               ))}
             </select>
+            <select
+              aria-label="Sort cases"
+              value={sortBy}
+              onChange={(e) =>
+                setSortBy(e.target.value as 'newest' | 'oldest' | 'score' | 'severity')
+              }
+              className="h-8 bg-[#0B0F14] border border-[#26303D] rounded-[2px] px-2.5 text-[11px] font-mono text-[#D0D8E2]"
+            >
+              <option value="newest">SORT: NEWEST</option>
+              <option value="oldest">SORT: OLDEST</option>
+              <option value="severity">SORT: SEVERITY</option>
+              <option value="score">SORT: SCORE</option>
+            </select>
           </div>
         </div>
 
@@ -268,7 +311,14 @@ function CasesContent() {
                     }`}
                   >
                     <td className="px-3 py-2.5 whitespace-nowrap font-mono text-[#E6EBF1]">
-                      {threat.id}
+                      <span className="inline-flex items-center gap-1.5">
+                        {threat.id}
+                        {threat.analysisSource === 'simulation' && (
+                          <span className="px-1 text-[9px] font-mono bg-[#222B38] text-[#A8B3C2] border border-[#384658]">
+                            SIM
+                          </span>
+                        )}
+                      </span>
                     </td>
                     <td className="px-3 py-2.5 whitespace-nowrap">
                       <span className={`px-1.5 py-0.5 text-[10px] font-mono uppercase font-semibold border rounded-[2px] ${severityBadge(threat.classification)}`}>
@@ -398,7 +448,23 @@ function CasesContent() {
               </div>
 
               <div>
-                <div className="soc-label mb-1">Indicators ({selectedCase.indicators.length})</div>
+                <div className="flex items-center justify-between mb-1">
+                  <div className="soc-label">Indicators ({selectedCase.indicators.length})</div>
+                  {selectedCase.indicators.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(
+                          selectedCase.indicators.map(defangIOC).join('\n'),
+                        );
+                        toast.success('Copied defanged IOCs.');
+                      }}
+                      className="text-[10px] font-mono text-[#08BDBA] hover:underline uppercase"
+                    >
+                      Copy Defanged
+                    </button>
+                  )}
+                </div>
                 {selectedCase.indicators.length > 0 ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                     {selectedCase.indicators.map((ioc, i) => (
@@ -406,7 +472,7 @@ function CasesContent() {
                         key={`${ioc}-${i}`}
                         className="px-2.5 py-1 bg-[#0B0F14] border border-[#1C2430] font-mono text-[11px] text-[#08BDBA] break-all"
                       >
-                        {ioc}
+                        {defangIOC(ioc)}
                       </div>
                     ))}
                   </div>
@@ -414,6 +480,28 @@ function CasesContent() {
                   <span className="text-xs font-mono text-[#5C6A7B]">None extracted.</span>
                 )}
               </div>
+
+              {selectedCase.mitreTechniques && selectedCase.mitreTechniques.length > 0 && (
+                <div>
+                  <div className="soc-label mb-1">MITRE ATT&amp;CK Techniques</div>
+                  <div className="border border-[#26303D] divide-y divide-[#1C2430] bg-[#0B0F14]">
+                    {selectedCase.mitreTechniques.map((m) => (
+                      <div
+                        key={m.techniqueId}
+                        className="px-3 py-1.5 flex items-center justify-between gap-2 text-[11px]"
+                      >
+                        <span className="text-[#E6EBF1]">
+                          <span className="font-mono font-semibold text-[#4589FF]">{m.techniqueId}</span>{' '}
+                          {m.techniqueName}
+                        </span>
+                        <span className="font-mono text-[10px] text-[#7E8B9B] uppercase shrink-0">
+                          {m.tactic}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {selectedCase.sha256 && (
                 <div>

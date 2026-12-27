@@ -7,9 +7,7 @@ import {
   validateLlmAnalysis,
 } from '@repo/shared';
 import { checkRateLimit } from '../../../lib/rateLimit';
-
-const DEFAULT_MODEL = 'meta/llama-3.1-70b-instruct';
-const NVIDIA_ENDPOINT = 'https://integrate.api.nvidia.com/v1/chat/completions';
+import { resolveAiConfig } from '../../../lib/aiProvider';
 
 export async function POST(request: Request) {
   try {
@@ -71,11 +69,11 @@ export async function POST(request: Request) {
     const { artifactType, content, fileName, clientSha256 } = parsedReq.data;
     const sha256 = clientSha256?.toLowerCase() ?? (await computeSha256Hex(content));
 
-    const apiKey = process.env.NVIDIA_API_KEY || process.env.NVIDIA_NIM_API_KEY;
-    if (!apiKey) {
+    const aiConfig = resolveAiConfig();
+    if (!aiConfig) {
       return NextResponse.json(
         {
-          error: 'NVIDIA_API_KEY is not configured on the server.',
+          error: 'AI API key (NVIDIA_API_KEY or AI_API_KEY) is not configured on the server.',
           code: 'API_KEY_MISSING',
           sha256,
         },
@@ -83,7 +81,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const model = process.env.NVIDIA_MODEL || DEFAULT_MODEL;
+    const { endpoint, apiKey, model } = aiConfig;
 
     const systemPrompt = [
       'You are Aegis ATI Engine, an elite Level-3 SOC analyst AI.',
@@ -122,7 +120,7 @@ export async function POST(request: Request) {
 
     let upstreamResponse: Response;
     try {
-      upstreamResponse = await fetch(NVIDIA_ENDPOINT, {
+      upstreamResponse = await fetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

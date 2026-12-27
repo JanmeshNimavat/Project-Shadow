@@ -459,3 +459,130 @@ export function buildThreatsCsv(threats: ThreatRecord[]): string {
   );
   return [headers.map(csvEscapeCell).join(','), ...rows].join('\r\n');
 }
+
+/**
+ * Defangs URLs, emails, domains, and IPv4 addresses so analysts can safely
+ * paste IOCs into tickets, chat, or email without creating clickable links.
+ */
+export function defangIOC(ioc: string): string {
+  return ioc
+    .replace(/^https:\/\//i, 'hxxps://')
+    .replace(/^http:\/\//i, 'hxxp://')
+    .replace(/\./g, '[.]')
+    .replace(/@/g, '[@]');
+}
+
+export type StaticUrlInspection = {
+  input: string;
+  defanged: string;
+  valid: boolean;
+  riskScore: number;
+  verdict: ThreatClassification;
+  findings: string[];
+  hostname?: string;
+  scheme?: string;
+};
+
+const HIGH_RISK_TLDS = new Set([
+  'zip', 'mov', 'xyz', 'top', 'tk', 'ml', 'ga', 'cf', 'gq', 'buzz', 'click', 'rest', 'onion', 'su', 'ru',
+]);
+const URL_SHORTENERS = new Set([
+  'bit.ly', 'tinyurl.com', 't.co', 'goo.gl', 'ow.ly', 'is.gd', 'cutt.ly', 'rb.gy', 'shorturl.at',
+]);
+const LURE_KEYWORDS = [
+  'login', 'verify', 'secure', 'update', 'account', 'password', 'signin', 'wallet', 'bank', 'upi', 'invoice', 'payroll', 'suspend', 'urgent', 'unlock', 'mfa', 'otp',
+];
+
+/**
+ * Pure static URL & phishing risk analyzer — never fetches or visits the URL.
+ */
+export function inspectUrlStatically(rawInput: string): StaticUrlInspection {
+  const input = rawInput.trim();
+  const defanged = defangIOC(input);
+  let url: URL;
+  try {
+    url = new URL(/^https?:\/\//i.test(input) ? input : `https://${input}`);
+  } catch {
+    return {
+      input,
+      defanged,
+      valid: false,
+      riskScore: 0,
+      verdict: 'Benign',
+      findings: ['Input is not a valid URL syntax.'],
+    };
+  }
+
+  let score = 0;
+  const findings: string[] = [];
+  const host = url.hostname.toLowerCase();
+  const tld = host.split('.').pop() ?? '';
+
+  if (url.protocol === 'http:') {
+    score += 18;
+    findings.push('Unencrypted HTTP scheme (no TLS).');
+  }
+  if (url.username || url.password || input.includes('@')) {
+    score += 30;
+    findings.push('Embedded credentials / "@" authority trick detected (common phishing obfuscation).');
+  }
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) {
+    score += 28;
+    findings.push('Host uses a raw IPv4 address instead of a domain name.');
+  }
+  if (host.includes('xn--')) {
+    score += 30;
+    findings.push('Punycode / IDN homograph prefix ("xn--") detected in domain.');
+  }
+  if (HIGH_RISK_TLDS.has(tld)) {
+    score += 22;
+    findings.push(`High-abuse or anonymous TLD detected (.${tld}).`);
+  }
+  if (URL_SHORTENERS.has(host)) {
+    score += 20;
+    findings.push('URL shortener hides the final destination.');
+  }
+  const labels = host.split('.');
+  if (labels.length >= 4) {
+    score += 15;
+    findings.push(`Deep subdomain nesting (${labels.length} levels) may mask the true registrable domain.`);
+  }
+  if (host.includes('-') && labels.slice(0, -1).join('.').split('-').length >= 3) {
+    score += 12;
+    findings.push('Multiple hyphens in hostname (common lookalike pattern).');
+  }
+  const lowerFull = `${host}${url.pathname}${url.search}`.toLowerCase();
+  const matchedLures = LURE_KEYWORDS.filter((kw) => lowerFull.includes(kw));
+  if (matchedLures.length > 0) {
+    score += Math.min(28, matchedLures.length * 10);
+    findings.push(`Credential/urgency lure keyword(s): ${matchedLures.join(', ')}.`);
+  }
+  if (/\.(?:exe|scr|bat|cmd|ps1|vbs|js|msi|hta|iso|zip)(?:$|\?)/i.test(url.pathname)) {
+    score += 25;
+    findings.push('Path appears to deliver an executable, script, or archive payload.');
+  }
+  if (url.href.length > 140) {
+    score += 8;
+    findings.push(`Unusually long URL (${url.href.length} characters).`);
+  }
+
+  const riskScore = Math.min(99, score);
+  const verdict: ThreatClassification =
+    riskScore >= 60 ? 'Malicious' : riskScore >= 25 ? 'Suspicious' : 'Benign';
+
+  if (findings.length === 0) {
+    findings.push('No static phishing/obfuscation heuristics triggered. (Static inspection only — does not guarantee site safety.)');
+  }
+
+  return {
+    input,
+    defanged,
+    valid: true,
+    riskScore,
+    verdict,
+    findings,
+    hostname: host,
+    scheme: url.protocol.replace(':', ''),
+  };
+}
+

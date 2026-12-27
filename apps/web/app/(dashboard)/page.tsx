@@ -206,7 +206,7 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className="p-4 border-l-2 border-l-[#DA1E28]">
+        <Link href="/cases?severity=Malicious" className="p-4 border-l-2 border-l-[#DA1E28] hover:bg-[#181F29] transition-colors block">
           <div className="soc-label">Critical / Malicious</div>
           <div className="mt-2 flex items-baseline justify-between gap-2">
             <span className="text-2xl md:text-3xl font-semibold text-[#FA4D56] font-mono tabular">
@@ -222,7 +222,7 @@ export default function Dashboard() {
               style={{ width: `${pct(metrics.malicious)}%` }}
             />
           </div>
-        </div>
+        </Link>
 
         <div className="p-4 border-l-2 border-l-[#08BDBA]">
           <div className="soc-label">Mean Confidence Score</div>
@@ -242,7 +242,7 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className="p-4 border-l-2 border-l-[#FF832B]">
+        <Link href="/cases?status=Open" className="p-4 border-l-2 border-l-[#FF832B] hover:bg-[#181F29] transition-colors block">
           <div className="soc-label">Active Offenses</div>
           <div className="mt-2 flex items-baseline justify-between gap-2">
             <span className="text-2xl md:text-3xl font-semibold text-white font-mono tabular">
@@ -258,7 +258,7 @@ export default function Dashboard() {
               style={{ width: `${pct(metrics.activeCases)}%` }}
             />
           </div>
-        </div>
+        </Link>
       </div>
 
       {/* Analytics Row */}

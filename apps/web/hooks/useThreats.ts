@@ -28,6 +28,10 @@ import {
   clampZoom,
   type AppearanceSettings,
 } from '../lib/appearance';
+import {
+  DEFAULT_ENABLED_PLUGIN_IDS,
+  type PluginDefinition,
+} from '../lib/plugins';
 
 export type {
   AnalysisSource,
@@ -39,6 +43,7 @@ export type {
   CustodyEvent,
   EvidenceArtifact,
   MitreTechnique,
+  PluginDefinition,
   ThreatClassification,
   ThreatRecord,
 };
@@ -76,6 +81,8 @@ interface ThreatState {
   preferences: AppPreferences;
   clockSettings: ClockSettings;
   appearance: AppearanceSettings;
+  enabledPluginIds: string[];
+  customPlugins: PluginDefinition[];
   addThreat: (input: AddThreatInput) => Promise<ThreatRecord>;
   updateCaseStatus: (caseId: string, status: CaseStatus, actor?: string) => Promise<void>;
   assignCase: (caseId: string, assignee: string, actor?: string) => Promise<void>;
@@ -98,6 +105,10 @@ interface ThreatState {
   resetClockSettings: () => void;
   setAppearance: (patch: Partial<AppearanceSettings>) => void;
   resetAppearance: () => void;
+  togglePlugin: (pluginId: string) => void;
+  addCustomPlugin: (plugin: PluginDefinition) => void;
+  removeCustomPlugin: (pluginId: string) => void;
+  importCustomPlugins: (plugins: PluginDefinition[]) => number;
   clearThreats: () => void;
   simulateAttack: () => Promise<void>;
 }
@@ -226,6 +237,8 @@ export const useThreats = create<ThreatState>()(
       preferences: DEFAULT_PREFERENCES,
       clockSettings: DEFAULT_CLOCK_SETTINGS,
       appearance: DEFAULT_APPEARANCE,
+      enabledPluginIds: DEFAULT_ENABLED_PLUGIN_IDS,
+      customPlugins: [],
 
       addThreat: async (input) => {
         const defaultAssignee = get().preferences.defaultAssignee;
@@ -426,6 +439,45 @@ export const useThreats = create<ThreatState>()(
 
       resetAppearance: () => set({ appearance: DEFAULT_APPEARANCE }),
 
+      togglePlugin: (pluginId) =>
+        set((state) => {
+          const exists = state.enabledPluginIds.includes(pluginId);
+          return {
+            enabledPluginIds: exists
+              ? state.enabledPluginIds.filter((id) => id !== pluginId)
+              : [...state.enabledPluginIds, pluginId],
+          };
+        }),
+
+      addCustomPlugin: (plugin) =>
+        set((state) => ({
+          customPlugins: [
+            plugin,
+            ...state.customPlugins.filter((p) => p.id !== plugin.id),
+          ],
+          enabledPluginIds: state.enabledPluginIds.includes(plugin.id)
+            ? state.enabledPluginIds
+            : [...state.enabledPluginIds, plugin.id],
+        })),
+
+      removeCustomPlugin: (pluginId) =>
+        set((state) => ({
+          customPlugins: state.customPlugins.filter((p) => p.id !== pluginId),
+          enabledPluginIds: state.enabledPluginIds.filter((id) => id !== pluginId),
+        })),
+
+      importCustomPlugins: (plugins) => {
+        const existingIds = new Set(get().customPlugins.map((p) => p.id));
+        const fresh = plugins.filter((p) => !existingIds.has(p.id));
+        set((state) => ({
+          customPlugins: [...fresh, ...state.customPlugins],
+          enabledPluginIds: Array.from(
+            new Set([...state.enabledPluginIds, ...fresh.map((p) => p.id)]),
+          ),
+        }));
+        return fresh.length;
+      },
+
       clearThreats: () => set({ threats: [] }),
 
       simulateAttack: async () => {
@@ -490,7 +542,7 @@ export const useThreats = create<ThreatState>()(
     }),
     {
       name: 'aegis_threats',
-      version: 5,
+      version: 6,
       storage: createJSONStorage(() => localStorage),
       migrate: (persisted: unknown) => {
         if (!persisted || typeof persisted !== 'object') {
@@ -499,6 +551,8 @@ export const useThreats = create<ThreatState>()(
             preferences: DEFAULT_PREFERENCES,
             clockSettings: DEFAULT_CLOCK_SETTINGS,
             appearance: DEFAULT_APPEARANCE,
+            enabledPluginIds: DEFAULT_ENABLED_PLUGIN_IDS,
+            customPlugins: [],
           };
         }
         const state = persisted as Partial<ThreatState>;
@@ -524,6 +578,12 @@ export const useThreats = create<ThreatState>()(
             theme: mappedTheme,
             font: mappedFont,
           },
+          enabledPluginIds: Array.isArray(state.enabledPluginIds)
+            ? state.enabledPluginIds
+            : DEFAULT_ENABLED_PLUGIN_IDS,
+          customPlugins: Array.isArray(state.customPlugins)
+            ? state.customPlugins
+            : [],
         };
       },
     },

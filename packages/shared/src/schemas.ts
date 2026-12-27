@@ -182,5 +182,6 @@ export const ChatCaseSummarySchema = z.object({
 export const ChatRequestSchema = z.object({
   messages: z.array(ChatMessageSchema).min(1).max(20),
   caseContext: z.array(ChatCaseSummarySchema).max(25).default([]),
+  pluginInstructions: z.array(z.string().trim().min(1).max(800)).max(5).default([]),
 });
 export type ChatRequest = z.infer<typeof ChatRequestSchema>;

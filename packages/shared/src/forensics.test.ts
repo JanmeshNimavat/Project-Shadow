@@ -8,7 +8,9 @@ import {
   createCaseId,
   createCustodyEvent,
   csvEscapeCell,
+  defangIOC,
   extractIOCs,
+  inspectUrlStatically,
   safeParseLlmJson,
   verifyCustodyChain,
 } from './forensics';
@@ -105,4 +107,23 @@ test('buildThreatsCsv outputs valid multiline CSV without escaped template artif
   assert.equal(lines.length, 2);
   assert.ok(lines[1]!.includes(id));
   assert.ok(!csv.includes('${'));
+});
+
+test('defangIOC neutralizes URLs, emails, and IPs', () => {
+  assert.equal(defangIOC('https://evil.zip/login'), 'hxxps://evil[.]zip/login');
+  assert.equal(defangIOC('http://192.168.1.55'), 'hxxp://192[.]168[.]1[.]55');
+  assert.equal(defangIOC('phish@evil-domain.org'), 'phish[@]evil-domain[.]org');
+});
+
+test('inspectUrlStatically flags phishing lures without fetching network', () => {
+  const suspicious = inspectUrlStatically('http://secure-login-verify.zip/account/password.exe');
+  assert.equal(suspicious.valid, true);
+  assert.equal(suspicious.verdict, 'Malicious');
+  assert.ok(suspicious.riskScore >= 60);
+  assert.ok(suspicious.defanged.startsWith('hxxp://'));
+
+  const clean = inspectUrlStatically('https://example.com');
+  assert.equal(clean.valid, true);
+  assert.equal(clean.verdict, 'Benign');
+  assert.equal(clean.riskScore, 0);
 });

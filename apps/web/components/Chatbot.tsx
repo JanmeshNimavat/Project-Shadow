@@ -1,17 +1,20 @@
 "use client";
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { useAuth } from '@clerk/nextjs';
 import { toast } from 'sonner';
 import { computeSha256Hex, extractIOCs } from '@repo/shared';
 import { useThreats } from '../hooks/useThreats';
+import { BUILTIN_PLUGINS, type PluginDefinition } from '../lib/plugins';
+import { runPlugin } from '../lib/runPlugin';
 
 type Message = {
   id: string;
   sender: 'user' | 'ai';
   text: string;
   timestamp: string;
-  source?: 'nvidia-nim' | 'local';
+  source?: string;
+  pluginBadge?: string;
 };
 
 function buildLocalReply(query: string, threats: ReturnType<typeof useThreats.getState>['threats']): string {
@@ -39,7 +42,7 @@ function buildLocalReply(query: string, threats: ReturnType<typeof useThreats.ge
   if (q.includes('ioc') || q.includes('indicator') || /\bips?\b/.test(q) || q.includes('hash')) {
     const pastedIocs = extractIOCs(query);
     if (pastedIocs.length > 0) {
-      return `EXTRACTED IOCs: ${pastedIocs.join(', ')}. Submit to ATI Engine to hash and persist into Evidence Vault.`;
+      return `EXTRACTED IOCs: ${pastedIocs.join(', ')}. Run /ioc or submit to ATI Engine to hash and persist.`;
     }
     const allIocs = Array.from(new Set(threats.flatMap((t) => t.indicators))).slice(0, 12);
     return allIocs.length > 0
@@ -56,27 +59,25 @@ function buildLocalReply(query: string, threats: ReturnType<typeof useThreats.ge
     return `${matchedCase.id} :: ${matchedCase.threatType} [${matchedCase.classification.toUpperCase()} / ${matchedCase.confidenceScore}% / ${matchedCase.status.toUpperCase()}]. ACTION: ${matchedCase.recommendation}`;
   }
 
-  const inlineIocs = extractIOCs(query);
-  if (inlineIocs.length > 0) {
-    return `DETECTED IOCs: ${inlineIocs.join(', ')}. Sign in for NVIDIA NIM reasoning or run ATI Engine for deterministic MITRE mapping.`;
-  }
-
-  return `LOCAL MODE (${total} cases indexed). Commands: "summary", "critical", "IOCs", or reference a Case ID (AEG-...). Sign in for Llama 3.1 70B Q&A.`;
+  return `LOCAL MODE (${total} cases indexed). Type "/" to invoke plugins (/cve, /rdap, /url, /ioc, /mitre, /hash, /cases, /advisories), or ask "summary" / "critical".`;
 }
 
 const INITIAL_MESSAGE: Message = {
   id: 'init-1',
   sender: 'ai',
-  text: 'ATI Copilot ready. Query workspace cases, IOCs, or sign in for NVIDIA Llama 3.1 70B analysis.',
+  text: 'ATI Copilot ready. Type "/" to run plugins (/cve, /rdap, /url, /ioc, /mitre, /hash, /cases, /advisories) or ask about your workspace.',
   timestamp: new Date(0).toISOString(),
 };
 
 export function Chatbot() {
   const { isSignedIn } = useAuth();
-  const { threats } = useThreats();
+  const threats = useThreats((s) => s.threats);
+  const enabledPluginIds = useThreats((s) => s.enabledPluginIds);
+  const customPlugins = useThreats((s) => s.customPlugins);
+
   const [isOpen, setIsOpen] = useState(false);
-  const [modeLabel, setModeLabel] = useState<'NVIDIA NIM' | 'LOCAL'>(
-    isSignedIn ? 'NVIDIA NIM' : 'LOCAL',
+  const [modeLabel, setModeLabel] = useState<'CLOUD AI' | 'LOCAL'>(
+    isSignedIn ? 'CLOUD AI' : 'LOCAL',
   );
   const [messages, setMessages] = useState<Message[]>([INITIAL_MESSAGE]);
   const [inputValue, setInputValue] = useState('');
@@ -84,8 +85,20 @@ export function Chatbot() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const enabledPlugins = useMemo<PluginDefinition[]>(() => {
+    const all = [...customPlugins, ...BUILTIN_PLUGINS];
+    return all.filter((p) => enabledPluginIds.includes(p.id));
+  }, [customPlugins, enabledPluginIds]);
+
+  const slashSuggestions = useMemo(() => {
+    if (!inputValue.startsWith('/')) return [];
+    const cmdPart = inputValue.split(/\s+/)[0]?.toLowerCase() ?? '/';
+    if (inputValue.includes(' ')) return [];
+    return enabledPlugins.filter((p) => p.slashCommand.startsWith(cmdPart));
+  }, [inputValue, enabledPlugins]);
+
   useEffect(() => {
-    setModeLabel(isSignedIn ? 'NVIDIA NIM' : 'LOCAL');
+    setModeLabel(isSignedIn ? 'CLOUD AI' : 'LOCAL');
   }, [isSignedIn]);
 
   useEffect(() => {
@@ -109,6 +122,49 @@ export function Chatbot() {
     setIsTyping(true);
 
     try {
+      // 1. Explicit slash command invokes matching enabled plugin
+      if (text.startsWith('/')) {
+        const spaceIdx = text.indexOf(' ');
+        const cmd = (spaceIdx === -1 ? text : text.slice(0, spaceIdx)).toLowerCase();
+        const arg = spaceIdx === -1 ? '' : text.slice(spaceIdx + 1).trim();
+        const matched = enabledPlugins.find((p) => p.slashCommand === cmd);
+        if (matched) {
+          const result = await runPlugin(matched, arg || matched.exampleInput, threats);
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `${Date.now()}-plg`,
+              sender: 'ai',
+              text: result.output,
+              timestamp: new Date().toISOString(),
+              source: matched.permission === 'LOCAL_ONLY' ? 'local-plugin' : 'network-plugin',
+              pluginBadge: `${matched.slashCommand} · ${matched.name}`,
+            },
+          ]);
+          return;
+        }
+      }
+
+      // 2. Auto-detect CVE ID if cve-lookup plugin is enabled
+      const cvePlugin = enabledPlugins.find((p) => p.id === 'cve-lookup');
+      const cveHit = text.match(/\bCVE-\d{4}-\d{4,7}\b/i);
+      if (cvePlugin && cveHit && !isSignedIn) {
+        const result = await runPlugin(cvePlugin, cveHit[0], threats);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `${Date.now()}-auto-cve`,
+            sender: 'ai',
+            text: result.output,
+            timestamp: new Date().toISOString(),
+            source: 'network-plugin',
+            pluginBadge: `AUTO ${cvePlugin.slashCommand} · ${cvePlugin.name}`,
+          },
+        ]);
+        return;
+      }
+
+      // 3. Local mode fallback when signed out
       if (!isSignedIn) {
         setModeLabel('LOCAL');
         setMessages((prev) => [
@@ -142,10 +198,19 @@ export function Chatbot() {
           content: m.text.slice(0, 4000),
         }));
 
+      const pluginInstructions = enabledPlugins
+        .filter((p) => p.kind === 'prompt' && p.systemInstruction)
+        .slice(0, 5)
+        .map((p) => `${p.name}: ${p.systemInstruction!.slice(0, 700)}`);
+
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: apiMessages, caseContext }),
+        body: JSON.stringify({
+          messages: apiMessages,
+          caseContext,
+          pluginInstructions,
+        }),
       });
 
       if (!res.ok) {
@@ -164,7 +229,7 @@ export function Chatbot() {
       }
 
       const data = await res.json();
-      setModeLabel('NVIDIA NIM');
+      setModeLabel('CLOUD AI');
       setMessages((prev) => [
         ...prev,
         {
@@ -172,7 +237,7 @@ export function Chatbot() {
           sender: 'ai',
           text: String(data.reply ?? 'No reply returned.'),
           timestamp: new Date().toISOString(),
-          source: 'nvidia-nim',
+          source: String(data.source ?? 'cloud-ai'),
         },
       ]);
     } catch {
@@ -203,8 +268,8 @@ export function Chatbot() {
         ? new TextDecoder('utf-8', { fatal: false }).decode(buf.slice(0, 2000))
         : '';
       const msg = snippet
-        ? `Analyze snippet from ${file.name} (SHA-256: ${sha256.slice(0, 16)}…):\n${snippet}`
-        : `File attached: ${file.name} (${file.size} bytes, SHA-256: ${sha256}). Recommend triage steps.`;
+        ? `/ioc ${snippet}`
+        : `/hash ${file.name} (${file.size} bytes, SHA-256: ${sha256})`;
       setInputValue(msg.slice(0, 3800));
     } catch {
       toast.error('Unable to read or hash the attached file.');
@@ -214,20 +279,20 @@ export function Chatbot() {
   return (
     <div className="fixed bottom-16 md:bottom-0 right-3 md:right-6 z-[100] flex flex-col items-end pointer-events-none no-print">
       {isOpen && (
-        <div className="pointer-events-auto w-[calc(100vw-1.5rem)] max-w-[400px] h-[440px] max-h-[calc(100vh-120px)] bg-[#0E131A] border border-[#384658] border-b-0 flex flex-col shadow-2xl">
+        <div className="pointer-events-auto w-[calc(100vw-1.5rem)] max-w-[410px] h-[460px] max-h-[calc(100vh-120px)] bg-[#0E131A] border border-[#384658] border-b-0 flex flex-col shadow-2xl">
           {/* Console titlebar */}
           <div className="h-9 px-3 bg-[#181F29] border-b border-[#26303D] flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2">
               <span
                 className={`w-2 h-2 ${
-                  modeLabel === 'NVIDIA NIM' ? 'bg-[#24A148]' : 'bg-[#F1C21B]'
+                  modeLabel === 'CLOUD AI' ? 'bg-[#24A148]' : 'bg-[#F1C21B]'
                 }`}
               />
               <span className="text-[11px] font-mono font-semibold tracking-[0.08em] text-white">
                 ATI COPILOT
               </span>
               <span className="text-[9px] font-mono px-1.5 py-0.5 border border-[#384658] text-[#A8B3C2]">
-                {modeLabel}
+                {modeLabel} · {enabledPlugins.length} PLG
               </span>
             </div>
             <div className="flex items-center gap-1">
@@ -260,14 +325,21 @@ export function Chatbot() {
                     : 'border-[#08BDBA] bg-[#0F141B]'
                 }`}
               >
-                <div className="flex items-center justify-between text-[9px] font-mono text-[#6A788A] mb-0.5">
+                <div className="flex items-center justify-between gap-2 text-[9px] font-mono text-[#6A788A] mb-0.5 flex-wrap">
                   <span className={msg.sender === 'user' ? 'text-[#4589FF]' : 'text-[#08BDBA]'}>
                     {msg.sender === 'user'
                       ? 'ANALYST'
-                      : msg.source === 'nvidia-nim'
-                      ? 'ATI // NVIDIA NIM'
-                      : 'ATI // LOCAL'}
+                      : msg.source === 'local'
+                      ? 'ATI // LOCAL'
+                      : msg.source?.includes('plugin')
+                      ? 'ATI // PLUGIN'
+                      : `ATI // ${(msg.source ?? 'AI').toUpperCase()}`}
                   </span>
+                  {msg.pluginBadge && (
+                    <span className="px-1.5 py-0.2 bg-[#0F62FE]/15 border border-[#0F62FE]/40 text-[#4589FF]">
+                      {msg.pluginBadge}
+                    </span>
+                  )}
                 </div>
                 <p className="text-xs text-[#E6EBF1] font-mono whitespace-pre-wrap break-words leading-relaxed">
                   {msg.text}
@@ -276,11 +348,29 @@ export function Chatbot() {
             ))}
             {isTyping && (
               <div className="text-[10px] font-mono text-[#08BDBA] animate-pulse pl-2">
-                &gt; processing query...
+                &gt; executing...
               </div>
             )}
             <div ref={messagesEndRef} />
           </div>
+
+          {/* Slash command autocomplete popup */}
+          {slashSuggestions.length > 0 && (
+            <div className="border-t border-[#26303D] bg-[#12171F] max-h-40 overflow-y-auto divide-y divide-[#1C2430]">
+              {slashSuggestions.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setInputValue(`${p.slashCommand} `)}
+                  className="w-full px-3 py-1.5 text-left hover:bg-[#181F29] flex items-center justify-between gap-2 text-[11px] font-mono"
+                >
+                  <span className="text-[#08BDBA] font-bold">{p.slashCommand}</span>
+                  <span className="text-[#9AA6B5] truncate flex-1">{p.name}</span>
+                  <span className="text-[9px] text-[#6A788A]">{p.permission === 'LOCAL_ONLY' ? 'LOCAL' : 'NET'}</span>
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Input */}
           <div className="p-2.5 border-t border-[#26303D] bg-[#12171F]">
@@ -289,8 +379,8 @@ export function Chatbot() {
                 type="button"
                 aria-label="Attach artifact"
                 onClick={() => fileInputRef.current?.click()}
-                className="h-8 px-2 border border-[#26303D] bg-[#0B0F14] text-[#7E8B9B] hover:text-white rounded-[2px] shrink-0"
-                title="Attach & hash text file"
+                className="h-8 px-2 border border-[#26303D] bg-[#0B0F14] text-[#7E8B9B] hover:text-white shrink-0"
+                title="Attach file to extract IOCs / SHA-256"
               >
                 <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
@@ -313,14 +403,14 @@ export function Chatbot() {
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') void sendMessage();
                 }}
-                placeholder="> Enter query or Case ID..."
-                className="flex-1 h-8 bg-[#0B0F14] border border-[#26303D] rounded-[2px] px-2.5 text-xs font-mono text-white focus:outline-none focus:border-[#0F62FE] placeholder:text-[#5C6A7B]"
+                placeholder='> Type "/" for plugins or ask...'
+                className="flex-1 h-8 bg-[#0B0F14] border border-[#26303D] px-2.5 text-xs font-mono text-white focus:outline-none focus:border-[#0F62FE] placeholder:text-[#5C6A7B]"
               />
               <button
                 type="button"
                 onClick={() => void sendMessage()}
                 disabled={!inputValue.trim() || isTyping}
-                className="h-8 px-3 bg-[#0F62FE] hover:bg-[#0353E9] disabled:opacity-40 text-white text-[10px] font-mono uppercase tracking-wider rounded-[2px] shrink-0"
+                className="h-8 px-3 bg-[#0F62FE] hover:bg-[#0353E9] disabled:opacity-40 text-white text-[10px] font-mono uppercase tracking-wider shrink-0"
               >
                 RUN
               </button>
@@ -329,7 +419,7 @@ export function Chatbot() {
         </div>
       )}
 
-      {/* Docked enterprise console tab (replaces glowing circle) */}
+      {/* Docked enterprise console tab */}
       <button
         type="button"
         onClick={() => setIsOpen((v) => !v)}
@@ -337,7 +427,7 @@ export function Chatbot() {
       >
         <span
           className={`w-1.5 h-1.5 ${
-            modeLabel === 'NVIDIA NIM' ? 'bg-[#24A148]' : 'bg-[#F1C21B]'
+            modeLabel === 'CLOUD AI' ? 'bg-[#24A148]' : 'bg-[#F1C21B]'
           }`}
         />
         <span>ATI COPILOT</span>

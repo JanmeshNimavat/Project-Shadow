@@ -257,23 +257,36 @@ html[data-theme] .text-\[\#6A788A\] { color: var(--text-muted); }
 html[data-theme] .text-\[\#5C6A7B\] { color: var(--text-faint); }
 html[data-theme] .text-\[\#4E5B6B\] { color: var(--text-faint); }
 
-/* Keep headings/labels crisp dark in Daylight Slate Light Mode */
-html[data-theme="daylight-slate"] main .text-white:not(.bg-\[\#0F62FE\]):not(.bg-\[\#DA1E28\]):not(.bg-\[\#24A148\]):not(.bg-accent-blue),
-html[data-theme="daylight-slate"] header .text-white:not(.bg-\[\#0F62FE\]):not(.bg-\[\#DA1E28\]),
-html[data-theme="daylight-slate"] aside .text-white:not(.bg-\[\#0F62FE\]):not(.bg-\[\#DA1E28\]),
-html[data-theme="daylight-slate"] nav .text-white:not(.bg-\[\#0F62FE\]),
-html[data-theme="daylight-slate"] .text-white.theme-adapt {
+/* Keep headings/labels crisp dark in Daylight Slate Light Mode (including modals, drawers, palette & copilot) */
+html[data-theme="daylight-slate"] .text-white:not(.bg-\[\#0F62FE\]):not(.bg-\[\#DA1E28\]):not(.bg-\[\#24A148\]):not(.bg-accent-blue):not(.bg-accent-red):not(.force-white) {
   color: var(--text-primary);
 }
+html[data-theme="daylight-slate"] .bg-\[\#0F62FE\],
 html[data-theme="daylight-slate"] .bg-\[\#0F62FE\].text-white,
 html[data-theme="daylight-slate"] .bg-\[\#DA1E28\].text-white,
 html[data-theme="daylight-slate"] .bg-\[\#070A0E\] .text-\[\#D0D8E2\],
-html[data-theme="daylight-slate"] .bg-\[\#070A0E\] .text-\[\#E6EBF1\] {
+html[data-theme="daylight-slate"] .bg-\[\#070A0E\] .text-\[\#E6EBF1\],
+html[data-theme="daylight-slate"] .bg-\[\#070A0E\] .text-white {
+  color: var(--accent-fg);
+}
+html[data-theme="daylight-slate"] .bg-\[\#DA1E28\].text-white {
   color: #FFFFFF;
+}
+html[data-theme="daylight-slate"] .bg-\[\#070A0E\] .text-\[\#D0D8E2\],
+html[data-theme="daylight-slate"] .bg-\[\#070A0E\] .text-\[\#E6EBF1\],
+html[data-theme="daylight-slate"] .bg-\[\#070A0E\] .text-white {
+  color: #F4F6F8;
 }
 html[data-theme="daylight-slate"] .bg-\[\#070A0E\] .bg-\[\#12171F\] {
   background-color: #262626;
   border-color: #393939;
+}
+html[data-theme="daylight-slate"] .hover\:text-white:hover {
+  color: var(--text-primary);
+}
+html[data-theme="daylight-slate"] .bg-\[\#0F62FE\].hover\:text-white:hover,
+html[data-theme="daylight-slate"] .hover\:bg-\[\#DA1E28\]:hover {
+  color: #FFFFFF;
 }
 html[data-theme="daylight-slate"] .text-\[\#C7DCFF\] {
   color: #0043CE;
@@ -294,6 +307,11 @@ html[data-theme="daylight-slate"] input,
 html[data-theme="daylight-slate"] select,
 html[data-theme="daylight-slate"] textarea {
   color: var(--text-primary);
+}
+/* Ensure primary/danger buttons keep crisp contrast when custom bright accent is chosen */
+html[data-theme] .bg-\[\#0F62FE\] > svg,
+html[data-theme] .bg-\[\#0F62FE\].text-white > svg {
+  color: var(--accent-fg);
 }
 
 /* Force crisp button label contrast whenever custom accent is chosen */

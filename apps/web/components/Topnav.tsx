@@ -15,6 +15,7 @@ const ROUTE_TITLES: Record<string, { section: string; label: string }> = {
   '/analyzer': { section: 'INVESTIGATION', label: 'ARTIFACT ANALYZER' },
   '/evidence': { section: 'INVESTIGATION', label: 'EVIDENCE VAULT' },
   '/intelligence': { section: 'INVESTIGATION', label: 'THREAT ADVISORIES' },
+  '/plugins': { section: 'INVESTIGATION', label: 'PLUGINS & EXTENSIONS' },
   '/docs': { section: 'SYSTEM', label: 'TECHNICAL MANUAL' },
   '/settings': { section: 'SYSTEM', label: 'CONFIGURATION' },
 };

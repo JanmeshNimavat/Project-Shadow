@@ -2,11 +2,12 @@
 
 import { useState, useRef } from 'react';
 import Link from 'next/link';
-import { useAuth } from '@clerk/nextjs';
+import { useAuth, useUser } from '@clerk/nextjs';
 import { toast } from 'sonner';
 import {
   analyzeArtifactLocally,
   computeSha256Hex,
+  defangIOC,
   type AnalyzeResponse,
   type ArtifactType,
 } from '@repo/shared';
@@ -25,6 +26,12 @@ const MAX_TEXT_BYTES = 50_000;
 
 export default function AnalyzerPage() {
   const { isSignedIn } = useAuth();
+  const { user } = useUser();
+  const actorName =
+    user?.fullName ||
+    user?.username ||
+    user?.primaryEmailAddress?.emailAddress ||
+    (isSignedIn ? 'Signed-in Analyst' : 'Guest Analyst');
   const { addThreat, preferences } = useThreats();
   const [artifactType, setArtifactType] = useState<ArtifactType>('Web Link / Email');
   const [content, setContent] = useState('');
@@ -99,7 +106,7 @@ export default function AnalyzerPage() {
       fileName: fileMeta?.name,
       mimeType: fileMeta?.mimeType,
       sizeBytes: fileMeta?.sizeBytes,
-      actor: isSignedIn ? 'Signed-in Analyst' : 'Guest Analyst',
+      actor: actorName,
     });
     setSavedCaseId(created.id);
     toast.info(`Saved local heuristic analysis as ${created.id}`);
@@ -165,7 +172,7 @@ export default function AnalyzerPage() {
         fileName: fileMeta?.name,
         mimeType: fileMeta?.mimeType,
         sizeBytes: fileMeta?.sizeBytes,
-        actor: isSignedIn ? 'Signed-in Analyst' : 'Guest Analyst',
+        actor: actorName,
       });
       setSavedCaseId(created.id);
       toast.success(`Analysis complete — logged as ${created.id}`);
@@ -399,17 +406,33 @@ export default function AnalyzerPage() {
                 </div>
 
                 <div>
-                  <div className="soc-label mb-1.5">
-                    Extracted Indicators ({report.indicators.length})
+                  <div className="flex items-center justify-between mb-1.5">
+                    <div className="soc-label">
+                      Extracted Indicators ({report.indicators.length})
+                    </div>
+                    {report.indicators.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const text = report.indicators.map(defangIOC).join('\n');
+                          void navigator.clipboard.writeText(text);
+                          toast.success('Copied defanged IOCs (safe to share).');
+                        }}
+                        className="text-[10px] font-mono text-[#08BDBA] hover:underline uppercase"
+                      >
+                        Copy Defanged
+                      </button>
+                    )}
                   </div>
                   {report.indicators.length > 0 ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                       {report.indicators.map((ioc, i) => (
                         <div
                           key={`${ioc}-${i}`}
+                          title={defangIOC(ioc)}
                           className="px-2.5 py-1 bg-[#0B0F14] border border-[#1C2430] font-mono text-[11px] text-[#08BDBA] break-all"
                         >
-                          {ioc}
+                          {defangIOC(ioc)}
                         </div>
                       ))}
                     </div>

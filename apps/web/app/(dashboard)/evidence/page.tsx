@@ -222,13 +222,44 @@ export default function EvidencePage() {
               Custody Hash Ledger
             </h2>
             {activeCase && (
-              <button
-                type="button"
-                onClick={() => void handleVerifyChain(activeCase.id)}
-                className="h-6 px-2 bg-[#24A148]/15 hover:bg-[#24A148]/25 border border-[#24A148]/50 text-[#42BE65] text-[10px] font-mono uppercase no-print"
-              >
-                Verify Chain
-              </button>
+              <div className="flex gap-1.5 no-print">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const cert = {
+                      certificateType: 'AEGIS_CUSTODY_CERTIFICATE_V1',
+                      generatedAt: new Date().toISOString(),
+                      caseId: activeCase.id,
+                      threatType: activeCase.threatType,
+                      artifactSha256: activeCase.sha256 ?? null,
+                      verificationResult: verifyResults[activeCase.id] ?? null,
+                      evidenceCount: (activeCase.evidence ?? []).length,
+                      custodyChain: activeCase.custodyChain ?? [],
+                    };
+                    const blob = new Blob([JSON.stringify(cert, null, 2)], {
+                      type: 'application/json',
+                    });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `${activeCase.id.toLowerCase()}_custody_cert.json`;
+                    a.click();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    void appendCustodyLog(activeCase.id, 'Exported', 'Exported Custody Certificate JSON.');
+                    toast.success('Exported Custody Certificate JSON.');
+                  }}
+                  className="h-6 px-2 bg-[#12171F] hover:bg-[#181F29] border border-[#384658] text-[#D0D8E2] text-[10px] font-mono uppercase"
+                >
+                  Export Cert
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleVerifyChain(activeCase.id)}
+                  className="h-6 px-2 bg-[#24A148]/15 hover:bg-[#24A148]/25 border border-[#24A148]/50 text-[#42BE65] text-[10px] font-mono uppercase"
+                >
+                  Verify Chain
+                </button>
+              </div>
             )}
           </div>
 

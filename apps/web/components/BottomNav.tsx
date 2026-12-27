@@ -33,6 +33,7 @@ const PRIMARY_ITEMS = [
 
 const MORE_ITEMS = [
   { name: 'Threat Advisories', code: 'CTI', href: '/intelligence' },
+  { name: 'Plugins & Extensions', code: 'PLG', href: '/plugins' },
   { name: 'Technical Manual', code: 'DOC', href: '/docs' },
   { name: 'Configuration', code: 'CFG', href: '/settings' },
 ];

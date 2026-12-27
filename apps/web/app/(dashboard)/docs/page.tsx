@@ -94,8 +94,27 @@ export default function DocsPage() {
             </li>
           </ul>
           <div className="p-3 bg-[#F1C21B]/10 border border-[#F1C21B]/30 text-[11px] text-[#F1C21B] font-mono">
-            PRIVACY &amp; STORAGE NOTE: Cases persist in browser localStorage (local-first prototype). For multi-analyst collaboration and court-admissible immutable logging, back Aegis with PostgreSQL + server-side audit storage. Cloud AI mode transmits submitted artifacts to NVIDIA NIM.
+            PRIVACY &amp; STORAGE NOTE: Cases persist in browser localStorage (local-first prototype). For multi-analyst collaboration and court-admissible immutable logging, back Aegis with PostgreSQL + server-side audit storage. Cloud AI mode transmits submitted artifacts to your configured OpenAI-compatible provider (NVIDIA NIM by default, or Groq / OpenRouter / Gemini via AI_BASE_URL &amp; AI_API_KEY).
           </div>
+        </div>
+      </section>
+
+      <section className="soc-panel overflow-hidden">
+        <div className="h-9 px-4 border-b border-[#26303D] bg-[#181F29] flex items-center">
+          <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-[#E6EBF1]">
+            04 // Plugins, Copilot Slash Commands &amp; Workspace Controls
+          </h2>
+        </div>
+        <div className="p-4 space-y-2 text-[11px] text-[#A8B3C2]">
+          <p>
+            Open <strong className="text-white">Plugins &amp; Extensions (/plugins)</strong> to enable/disable built-in tools, test them in a sandbox, or register custom HTTPS webhook actions and prompt playbooks. Invoke any enabled plugin inside <strong className="text-white">ATI Copilot</strong> by typing <code className="font-mono text-[#08BDBA]">/</code>:
+          </p>
+          <p className="font-mono text-[#D0D8E2]">
+            /ioc · /url · /mitre · /hash · /cases · /cve · /rdap · /advisories
+          </p>
+          <p>
+            Use <code className="font-mono text-[#08BDBA]">Ctrl+K</code> for the global Command Palette, click the top-bar clock for the mobile-style Date/Time/Timezone picker, and click <strong className="text-white">UI</strong> for themes (6 presets + custom hex accent + light mode), fonts, density, corner radius, zoom (<code className="font-mono">75%–150%</code>), high contrast, and fullscreen mode.
+          </p>
         </div>
       </section>
     </div>
