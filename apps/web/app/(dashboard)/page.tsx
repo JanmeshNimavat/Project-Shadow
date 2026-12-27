@@ -284,29 +284,30 @@ export default function Dashboard() {
           <div className="p-4 h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={trendData} barCategoryGap="28%">
-                <CartesianGrid strokeDasharray="2 2" stroke="#1C2430" vertical={false} />
+                <CartesianGrid strokeDasharray="2 2" stroke="var(--border-subtle)" vertical={false} />
                 <XAxis
                   dataKey="day"
-                  stroke="#6A788A"
+                  stroke="var(--text-muted)"
                   fontSize={10}
                   tickLine={false}
-                  axisLine={{ stroke: '#26303D' }}
+                  axisLine={{ stroke: 'var(--border-main)' }}
                   style={{ fontFamily: 'monospace' }}
                 />
                 <YAxis
                   allowDecimals={false}
-                  stroke="#6A788A"
+                  stroke="var(--text-muted)"
                   fontSize={10}
                   tickLine={false}
                   axisLine={false}
                   style={{ fontFamily: 'monospace' }}
                 />
                 <Tooltip
-                  cursor={{ fill: 'rgba(15, 98, 254, 0.08)' }}
+                  cursor={{ fill: 'var(--accent-soft)' }}
                   contentStyle={{
-                    backgroundColor: '#0E131A',
-                    borderColor: '#384658',
-                    borderRadius: '2px',
+                    backgroundColor: 'var(--bg-sidebar)',
+                    borderColor: 'var(--border-strong)',
+                    borderRadius: 'var(--radius-active)',
+                    color: 'var(--text-primary)',
                     fontSize: '11px',
                     fontFamily: 'monospace',
                   }}

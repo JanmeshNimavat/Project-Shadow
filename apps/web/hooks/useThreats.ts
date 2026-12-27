@@ -21,9 +21,15 @@ import {
   DEFAULT_CLOCK_SETTINGS,
   type ClockSettings,
 } from '../lib/datetime';
+import {
+  DEFAULT_APPEARANCE,
+  clampZoom,
+  type AppearanceSettings,
+} from '../lib/appearance';
 
 export type {
   AnalysisSource,
+  AppearanceSettings,
   CaseNote,
   CaseStatus,
   ClockSettings,
@@ -67,6 +73,7 @@ interface ThreatState {
   threats: ThreatRecord[];
   preferences: AppPreferences;
   clockSettings: ClockSettings;
+  appearance: AppearanceSettings;
   addThreat: (input: AddThreatInput) => Promise<ThreatRecord>;
   updateCaseStatus: (caseId: string, status: CaseStatus, actor?: string) => Promise<void>;
   assignCase: (caseId: string, assignee: string, actor?: string) => Promise<void>;
@@ -87,6 +94,8 @@ interface ThreatState {
   updatePreferences: (patch: Partial<AppPreferences>) => void;
   setClockSettings: (patch: Partial<ClockSettings>) => void;
   resetClockSettings: () => void;
+  setAppearance: (patch: Partial<AppearanceSettings>) => void;
+  resetAppearance: () => void;
   clearThreats: () => void;
   simulateAttack: () => Promise<void>;
 }
@@ -214,6 +223,7 @@ export const useThreats = create<ThreatState>()(
       threats: [],
       preferences: DEFAULT_PREFERENCES,
       clockSettings: DEFAULT_CLOCK_SETTINGS,
+      appearance: DEFAULT_APPEARANCE,
 
       addThreat: async (input) => {
         const defaultAssignee = get().preferences.defaultAssignee;
@@ -403,6 +413,17 @@ export const useThreats = create<ThreatState>()(
       resetClockSettings: () =>
         set({ clockSettings: DEFAULT_CLOCK_SETTINGS }),
 
+      setAppearance: (patch) =>
+        set((state) => {
+          const nextZoom =
+            patch.zoom !== undefined ? clampZoom(patch.zoom) : state.appearance.zoom;
+          return {
+            appearance: { ...state.appearance, ...patch, zoom: nextZoom },
+          };
+        }),
+
+      resetAppearance: () => set({ appearance: DEFAULT_APPEARANCE }),
+
       clearThreats: () => set({ threats: [] }),
 
       simulateAttack: async () => {
@@ -467,7 +488,7 @@ export const useThreats = create<ThreatState>()(
     }),
     {
       name: 'aegis_threats',
-      version: 3,
+      version: 4,
       storage: createJSONStorage(() => localStorage),
       migrate: (persisted: unknown) => {
         if (!persisted || typeof persisted !== 'object') {
@@ -475,6 +496,7 @@ export const useThreats = create<ThreatState>()(
             threats: [],
             preferences: DEFAULT_PREFERENCES,
             clockSettings: DEFAULT_CLOCK_SETTINGS,
+            appearance: DEFAULT_APPEARANCE,
           };
         }
         const state = persisted as Partial<ThreatState>;
@@ -485,6 +507,7 @@ export const useThreats = create<ThreatState>()(
           threats,
           preferences: { ...DEFAULT_PREFERENCES, ...(state.preferences ?? {}) },
           clockSettings: { ...DEFAULT_CLOCK_SETTINGS, ...(state.clockSettings ?? {}) },
+          appearance: { ...DEFAULT_APPEARANCE, ...(state.appearance ?? {}) },
         };
       },
     },

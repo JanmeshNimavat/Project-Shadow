@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { useThreats } from '../hooks/useThreats';
 import { exportThreatsCsv, exportThreatsJson } from '../lib/export';
+import { useUIOverlay } from './AppearanceProvider';
 
 const PRIMARY_ITEMS = [
   {
@@ -40,6 +41,7 @@ export function BottomNav() {
   const pathname = usePathname();
   const router = useRouter();
   const { threats } = useThreats();
+  const { openAppearance, openClockSettings, openCommandPalette } = useUIOverlay();
   const [moreOpen, setMoreOpen] = useState(false);
   const [mobileSearch, setMobileSearch] = useState('');
 
@@ -110,6 +112,39 @@ export function BottomNav() {
                   <span className="text-[10px] font-mono text-[#6A788A]">{item.code}</span>
                 </Link>
               ))}
+            </div>
+
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  openAppearance();
+                }}
+                className="h-9 bg-[#12171F] border border-[#26303D] text-[10px] font-mono uppercase text-[#4589FF]"
+              >
+                Theme/Zoom
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  openClockSettings();
+                }}
+                className="h-9 bg-[#12171F] border border-[#26303D] text-[10px] font-mono uppercase text-[#08BDBA]"
+              >
+                Date/Time
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  openCommandPalette();
+                }}
+                className="h-9 bg-[#12171F] border border-[#26303D] text-[10px] font-mono uppercase text-[#D0D8E2]"
+              >
+                Commands
+              </button>
             </div>
 
             <div className="grid grid-cols-2 gap-2">

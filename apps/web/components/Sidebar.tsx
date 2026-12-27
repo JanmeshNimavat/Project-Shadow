@@ -77,41 +77,63 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
 export function Sidebar() {
   const pathname = usePathname();
   const { isSignedIn } = useAuth();
-  const { threats } = useThreats();
+  const threats = useThreats((s) => s.threats);
+  const collapsed = useThreats((s) => s.appearance.sidebarCollapsed);
+  const setAppearance = useThreats((s) => s.setAppearance);
 
   const openCases = threats.filter(
     (t) => t.status === 'Open' || t.status === 'Investigating',
   ).length;
 
   return (
-    <aside className="w-[228px] bg-[#0E131A] border-r border-[#26303D] flex flex-col h-full shrink-0 no-print">
+    <aside
+      className={`${
+        collapsed ? 'w-[58px]' : 'w-[228px]'
+      } bg-[#0E131A] border-r border-[#26303D] flex flex-col h-full shrink-0 transition-[width] duration-150 no-print`}
+    >
       {/* Brand header */}
-      <div className="h-12 px-4 border-b border-[#26303D] flex items-center gap-2.5 shrink-0">
-        <Link href="/" className="flex items-center gap-2.5 min-w-0">
-          <div className="w-6 h-6 bg-[#0F62FE] rounded-[2px] flex items-center justify-center shrink-0">
+      <div className={`h-12 border-b border-[#26303D] flex items-center shrink-0 ${collapsed ? 'justify-center px-2' : 'justify-between px-4'}`}>
+        <Link href="/" className="flex items-center gap-2.5 min-w-0" title="AEGIS">
+          <div className="w-6 h-6 bg-[#0F62FE] flex items-center justify-center shrink-0">
             <svg className="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 3l7 3v5c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6l7-3z" />
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M9 12l2 2 4-4" />
             </svg>
           </div>
-          <div className="min-w-0">
-            <div className="text-[13px] font-bold tracking-[0.14em] text-white leading-none">
-              AEGIS
+          {!collapsed && (
+            <div className="min-w-0">
+              <div className="text-[13px] font-bold tracking-[0.14em] text-white leading-none">
+                AEGIS
+              </div>
+              <div className="text-[9px] font-mono tracking-[0.1em] text-[#7E8B9B] mt-0.5 truncate">
+                SOC · THREAT INTEL
+              </div>
             </div>
-            <div className="text-[9px] font-mono tracking-[0.1em] text-[#7E8B9B] mt-0.5 truncate">
-              SOC · THREAT INTEL
-            </div>
-          </div>
+          )}
         </Link>
+
+        {!collapsed && (
+          <button
+            type="button"
+            aria-label="Collapse sidebar"
+            title="Collapse sidebar"
+            onClick={() => setAppearance({ sidebarCollapsed: true })}
+            className="text-xs font-mono text-[#7E8B9B] hover:text-white px-1"
+          >
+            «
+          </button>
+        )}
       </div>
 
       {/* Navigation sections */}
       <nav className="flex-1 py-3 overflow-y-auto space-y-5">
         {NAV_GROUPS.map((group) => (
           <div key={group.label}>
-            <div className="px-4 mb-1.5 text-[10px] font-mono font-semibold tracking-[0.1em] uppercase text-[#5C6A7B]">
-              {group.label}
-            </div>
+            {!collapsed && (
+              <div className="px-4 mb-1.5 text-[10px] font-mono font-semibold tracking-[0.1em] uppercase text-[#5C6A7B]">
+                {group.label}
+              </div>
+            )}
             <div className="space-y-0.5">
               {group.items.map((item) => {
                 const isActive = pathname === item.href;
@@ -119,7 +141,10 @@ export function Sidebar() {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`relative flex items-center justify-between px-4 py-2 text-[12px] font-medium transition-colors ${
+                    title={item.name}
+                    className={`relative flex items-center ${
+                      collapsed ? 'justify-center px-2 py-2.5' : 'justify-between px-4 py-2'
+                    } text-[12px] font-medium transition-colors ${
                       isActive
                         ? 'bg-[#181F29] text-white'
                         : 'text-[#9AA6B5] hover:text-white hover:bg-[#141B24]'
@@ -142,17 +167,18 @@ export function Sidebar() {
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                         )}
                       </svg>
-                      <span className="truncate">{item.name}</span>
+                      {!collapsed && <span className="truncate">{item.name}</span>}
                     </span>
-                    {item.badgeKey === 'openCases' && openCases > 0 ? (
-                      <span className="px-1.5 py-0.5 text-[10px] font-mono tabular font-semibold bg-[#DA1E28]/20 text-[#FA4D56] border border-[#DA1E28]/40 rounded-[2px]">
-                        {openCases}
-                      </span>
-                    ) : (
-                      <span className="text-[9px] font-mono text-[#4E5B6B]">
-                        {item.code}
-                      </span>
-                    )}
+                    {!collapsed &&
+                      (item.badgeKey === 'openCases' && openCases > 0 ? (
+                        <span className="px-1.5 py-0.5 text-[10px] font-mono tabular font-semibold bg-[#DA1E28]/20 text-[#FA4D56] border border-[#DA1E28]/40">
+                          {openCases}
+                        </span>
+                      ) : (
+                        <span className="text-[9px] font-mono text-[#4E5B6B]">
+                          {item.code}
+                        </span>
+                      ))}
                   </Link>
                 );
               })}
@@ -162,17 +188,31 @@ export function Sidebar() {
       </nav>
 
       {/* Node status footer */}
-      <div className="p-3 border-t border-[#26303D] bg-[#0B0F14] space-y-1.5 text-[10px] font-mono">
-        <div className="flex items-center justify-between">
-          <span className="text-[#7E8B9B]">AUTH STATE</span>
-          <span className={isSignedIn ? 'text-[#24A148]' : 'text-[#F1C21B]'}>
-            {isSignedIn ? 'VERIFIED' : 'GUEST'}
-          </span>
-        </div>
-        <div className="flex items-center justify-between">
-          <span className="text-[#7E8B9B]">STORAGE</span>
-          <span className="text-[#A8B3C2]">LOCAL-FIRST</span>
-        </div>
+      <div className="p-2.5 border-t border-[#26303D] bg-[#0B0F14] text-[10px] font-mono">
+        {collapsed ? (
+          <button
+            type="button"
+            aria-label="Expand sidebar"
+            title="Expand sidebar"
+            onClick={() => setAppearance({ sidebarCollapsed: false })}
+            className="w-full h-7 flex items-center justify-center text-[#7E8B9B] hover:text-white border border-[#26303D] bg-[#12171F]"
+          >
+            »
+          </button>
+        ) : (
+          <div className="space-y-1.5 px-0.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[#7E8B9B]">AUTH STATE</span>
+              <span className={isSignedIn ? 'text-[#24A148]' : 'text-[#F1C21B]'}>
+                {isSignedIn ? 'VERIFIED' : 'GUEST'}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-[#7E8B9B]">STORAGE</span>
+              <span className="text-[#A8B3C2]">LOCAL-FIRST</span>
+            </div>
+          </div>
+        )}
       </div>
     </aside>
   );

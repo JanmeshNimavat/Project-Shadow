@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
+  darkMode: 'class',
   content: [
     './app/**/*.{js,ts,jsx,tsx,mdx}',
     './components/**/*.{js,ts,jsx,tsx,mdx}',
@@ -8,47 +9,46 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // Enterprise SOC / Intelligence Palette (IBM Carbon / QRadar / Splunk ES inspired)
         primary: {
-          950: '#070A0E', // Command banner / ultra-deep console
-          900: '#0B0F14', // Application canvas
-          800: '#12171F', // Panel / card surface
-          700: '#181F29', // Elevated header / input surface
-          600: '#222B38', // Hover / subtle interactive surface
+          950: 'var(--bg-banner)',
+          900: 'var(--bg-canvas)',
+          800: 'var(--bg-panel)',
+          700: 'var(--bg-elevated)',
+          600: 'var(--bg-hover)',
         },
         border: {
-          DEFAULT: '#26303D',
-          subtle: '#1C2430',
-          strong: '#384658',
+          DEFAULT: 'var(--border-main)',
+          subtle: 'var(--border-subtle)',
+          strong: 'var(--border-strong)',
         },
         accent: {
-          blue: '#0F62FE',   // Precision operational blue
-          'blue-hover': '#0353E9',
-          cyan: '#08BDBA',   // Tactical telemetry / IOC teal
-          purple: '#4589FF', // Remapped away from neon purple to crisp IBM Blue 40
-          green: '#24A148',  // Verified / Benign
-          amber: '#F1C21B',  // Medium / Warning
-          orange: '#FF832B', // Suspicious / High
-          red: '#DA1E28',    // Malicious / Critical
+          blue: 'var(--accent)',
+          'blue-hover': 'var(--accent-hover)',
+          cyan: 'var(--accent-secondary)',
+          purple: 'var(--accent-text)',
+          green: '#24A148',
+          amber: '#F1C21B',
+          orange: '#FF832B',
+          red: '#DA1E28',
           'red-text': '#FA4D56',
         },
-        background: '#0B0F14',
-        foreground: '#F4F6F8',
-        muted: '#7E8B9B',
+        background: 'var(--bg-canvas)',
+        foreground: 'var(--text-primary)',
+        muted: 'var(--text-muted)',
       },
       fontFamily: {
-        sans: ['"IBM Plex Sans"', '"Segoe UI"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
-        display: ['"IBM Plex Sans"', '"Segoe UI"', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['var(--font-active)', 'system-ui', 'sans-serif'],
+        display: ['var(--font-active)', 'system-ui', 'sans-serif'],
         mono: ['"IBM Plex Mono"', '"Cascadia Mono"', '"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Consolas', 'monospace'],
       },
       borderRadius: {
         none: '0px',
-        sm: '2px',
-        DEFAULT: '2px',
-        md: '3px',
-        lg: '4px',
-        xl: '4px',
-        '2xl': '4px',
+        sm: 'var(--radius-active)',
+        DEFAULT: 'var(--radius-active)',
+        md: 'var(--radius-active)',
+        lg: 'var(--radius-active)',
+        xl: 'var(--radius-active)',
+        '2xl': 'var(--radius-active)',
       },
       backgroundImage: {
         'tactical-grid':
