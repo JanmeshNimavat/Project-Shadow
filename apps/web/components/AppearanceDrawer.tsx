@@ -364,7 +364,7 @@ export function AppearanceDrawer({ open, onClose }: Props) {
             type="button"
             onClick={() => {
               resetAppearance();
-              toast.success('Reset appearance to default QRadar Dark.');
+              toast.success('Reset appearance to default Obsidian Blue.');
             }}
             className="h-8 px-3 bg-[#181F29] hover:bg-[#222B38] border border-[#384658] text-[11px] font-mono uppercase text-[#D0D8E2]"
           >

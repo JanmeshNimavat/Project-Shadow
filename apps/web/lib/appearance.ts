@@ -1,13 +1,13 @@
 export type ThemeId =
-  | 'qradar-dark'
-  | 'splunk-midnight'
-  | 'carbon-light'
+  | 'obsidian-blue'
+  | 'abyssal-teal'
+  | 'daylight-slate'
   | 'amber-command'
   | 'emerald-matrix'
   | 'slate-crimson';
 
 export type FontPresetId =
-  | 'ibm-sans'
+  | 'enterprise-sans'
   | 'geometric'
   | 'editorial'
   | 'terminal-mono'
@@ -33,9 +33,9 @@ export type AppearanceSettings = {
 };
 
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
-  theme: 'qradar-dark',
+  theme: 'obsidian-blue',
   customAccent: null,
-  font: 'ibm-sans',
+  font: 'enterprise-sans',
   radius: 'tactical',
   density: 'standard',
   bgPattern: 'clean',
@@ -43,6 +43,16 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   highContrast: false,
   reducedMotion: false,
   sidebarCollapsed: false,
+};
+
+export const LEGACY_THEME_MAP: Record<string, ThemeId> = {
+  'qradar-dark': 'obsidian-blue',
+  'splunk-midnight': 'abyssal-teal',
+  'carbon-light': 'daylight-slate',
+};
+
+export const LEGACY_FONT_MAP: Record<string, FontPresetId> = {
+  'ibm-sans': 'enterprise-sans',
 };
 
 export const THEME_PRESETS: {
@@ -53,52 +63,52 @@ export const THEME_PRESETS: {
   swatches: [string, string, string];
 }[] = [
   {
-    id: 'qradar-dark',
-    name: 'QRadar Dark',
-    description: 'IBM Carbon slate + operational blue',
+    id: 'obsidian-blue',
+    name: 'Obsidian Blue',
+    description: 'Deep slate + operational blue',
     isLight: false,
     swatches: ['#0B0F14', '#12171F', '#0F62FE'],
   },
   {
-    id: 'splunk-midnight',
-    name: 'Splunk Midnight',
-    description: 'Deep navy + Cisco/Splunk teal',
+    id: 'abyssal-teal',
+    name: 'Abyssal Teal',
+    description: 'Midnight navy + precision teal',
     isLight: false,
     swatches: ['#0B1117', '#131C26', '#00A4B4'],
   },
   {
-    id: 'carbon-light',
-    name: 'Carbon Daylight',
+    id: 'daylight-slate',
+    name: 'Daylight Slate',
     description: 'High-clarity light mode for offices',
     isLight: true,
     swatches: ['#F2F4F7', '#FFFFFF', '#0F62FE'],
   },
   {
     id: 'amber-command',
-    name: 'NORAD Amber',
-    description: 'Bloomberg / command-bunker amber',
+    name: 'Amber Console',
+    description: 'Warm dark charcoal + amber gold',
     isLight: false,
     swatches: ['#0B0907', '#16120D', '#F59E0B'],
   },
   {
     id: 'emerald-matrix',
-    name: 'SIGINT Emerald',
-    description: 'Tactical dark green signals palette',
+    name: 'Signal Emerald',
+    description: 'Tactical dark green phosphor palette',
     isLight: false,
     swatches: ['#060C09', '#0E1712', '#10B981'],
   },
   {
     id: 'slate-crimson',
-    name: 'X-Force Crimson',
-    description: 'Red-team charcoal + crimson flare',
+    name: 'Crimson Obsidian',
+    description: 'Deep charcoal + crimson flare',
     isLight: false,
     swatches: ['#0E090B', '#181014', '#E5484D'],
   },
 ];
 
 export const ACCENT_SWATCHES = [
-  { name: 'IBM Blue', hex: '#0F62FE' },
-  { name: 'Splunk Teal', hex: '#00A4B4' },
+  { name: 'Cobalt Blue', hex: '#0F62FE' },
+  { name: 'Precision Teal', hex: '#00A4B4' },
   { name: 'Emerald', hex: '#10B981' },
   { name: 'Amber', hex: '#F59E0B' },
   { name: 'Crimson', hex: '#E5484D' },
@@ -114,15 +124,15 @@ export const FONT_PRESETS: {
   stack: string;
 }[] = [
   {
-    id: 'ibm-sans',
+    id: 'enterprise-sans',
     name: 'Enterprise Sans',
-    sample: 'IBM Plex / Segoe UI',
-    stack: '"IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif',
+    sample: 'System geometric sans',
+    stack: '"Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif',
   },
   {
     id: 'geometric',
     name: 'Modern Clean',
-    sample: 'Inter / Aptos / System',
+    sample: 'Inter / Aptos / Arial',
     stack: '"Inter", "Aptos", "Helvetica Neue", Arial, system-ui, sans-serif',
   },
   {
@@ -135,7 +145,7 @@ export const FONT_PRESETS: {
     id: 'terminal-mono',
     name: 'Console Mono',
     sample: 'Cascadia / Consolas',
-    stack: '"IBM Plex Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Consolas, monospace',
+    stack: '"Cascadia Mono", "Consolas", ui-monospace, SFMono-Regular, monospace',
   },
   {
     id: 'readable',
@@ -154,7 +164,7 @@ export const RADIUS_PRESETS: { id: RadiusPresetId; label: string; px: string }[]
 
 export const DENSITY_PRESETS: { id: DensityPresetId; label: string; desc: string }[] = [
   { id: 'compact', label: 'Compact', desc: 'Max data density' },
-  { id: 'standard', label: 'Standard', desc: 'Balanced SOC layout' },
+  { id: 'standard', label: 'Standard', desc: 'Balanced layout' },
   { id: 'comfortable', label: 'Comfortable', desc: 'Extra spacing / touch' },
 ];
 
@@ -188,18 +198,25 @@ export function getContrastForeground(hex: string): string {
 export function applyAppearanceToDocument(settings: AppearanceSettings): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  root.setAttribute('data-theme', settings.theme);
+  const safeTheme =
+    LEGACY_THEME_MAP[settings.theme] ??
+    (THEME_PRESETS.some((t) => t.id === settings.theme) ? settings.theme : 'obsidian-blue');
+  const safeFont =
+    LEGACY_FONT_MAP[settings.font] ??
+    (FONT_PRESETS.some((f) => f.id === settings.font) ? settings.font : 'enterprise-sans');
+
+  root.setAttribute('data-theme', safeTheme);
   root.setAttribute('data-radius', settings.radius);
   root.setAttribute('data-density', settings.density);
   root.setAttribute('data-pattern', settings.bgPattern);
   root.setAttribute('data-contrast', settings.highContrast ? 'high' : 'normal');
   root.setAttribute('data-motion', settings.reducedMotion ? 'reduced' : 'normal');
 
-  const isLight = THEME_PRESETS.find((t) => t.id === settings.theme)?.isLight ?? false;
+  const isLight = THEME_PRESETS.find((t) => t.id === safeTheme)?.isLight ?? false;
   root.classList.toggle('dark', !isLight);
   root.style.colorScheme = isLight ? 'light' : 'dark';
 
-  const fontPreset = FONT_PRESETS.find((f) => f.id === settings.font) ?? FONT_PRESETS[0]!;
+  const fontPreset = FONT_PRESETS.find((f) => f.id === safeFont) ?? FONT_PRESETS[0]!;
   root.style.setProperty('--font-active', fontPreset.stack);
 
   const radiusPreset = RADIUS_PRESETS.find((r) => r.id === settings.radius) ?? RADIUS_PRESETS[1]!;

@@ -23,6 +23,8 @@ import {
 } from '../lib/datetime';
 import {
   DEFAULT_APPEARANCE,
+  LEGACY_FONT_MAP,
+  LEGACY_THEME_MAP,
   clampZoom,
   type AppearanceSettings,
 } from '../lib/appearance';
@@ -488,7 +490,7 @@ export const useThreats = create<ThreatState>()(
     }),
     {
       name: 'aegis_threats',
-      version: 4,
+      version: 5,
       storage: createJSONStorage(() => localStorage),
       migrate: (persisted: unknown) => {
         if (!persisted || typeof persisted !== 'object') {
@@ -503,11 +505,25 @@ export const useThreats = create<ThreatState>()(
         const threats = Array.isArray(state.threats)
           ? state.threats.map((item) => normalizeLegacyRecord(item))
           : [];
+        const rawAp = state.appearance;
+        const mappedTheme =
+          rawAp?.theme && LEGACY_THEME_MAP[rawAp.theme]
+            ? LEGACY_THEME_MAP[rawAp.theme]!
+            : rawAp?.theme ?? DEFAULT_APPEARANCE.theme;
+        const mappedFont =
+          rawAp?.font && LEGACY_FONT_MAP[rawAp.font]
+            ? LEGACY_FONT_MAP[rawAp.font]!
+            : rawAp?.font ?? DEFAULT_APPEARANCE.font;
         return {
           threats,
           preferences: { ...DEFAULT_PREFERENCES, ...(state.preferences ?? {}) },
           clockSettings: { ...DEFAULT_CLOCK_SETTINGS, ...(state.clockSettings ?? {}) },
-          appearance: { ...DEFAULT_APPEARANCE, ...(state.appearance ?? {}) },
+          appearance: {
+            ...DEFAULT_APPEARANCE,
+            ...(rawAp ?? {}),
+            theme: mappedTheme,
+            font: mappedFont,
+          },
         };
       },
     },

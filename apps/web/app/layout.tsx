@@ -24,7 +24,10 @@ try {
     var parsed = JSON.parse(raw);
     var ap = parsed && parsed.state && parsed.state.appearance;
     if (ap) {
-      if (ap.theme) root.setAttribute('data-theme', ap.theme);
+      if (ap.theme) {
+        var tMap = {'qradar-dark':'obsidian-blue','splunk-midnight':'abyssal-teal','carbon-light':'daylight-slate'};
+        root.setAttribute('data-theme', tMap[ap.theme] || ap.theme);
+      }
       if (ap.radius) root.setAttribute('data-radius', ap.radius);
       if (ap.density) root.setAttribute('data-density', ap.density);
       if (ap.bgPattern) root.setAttribute('data-pattern', ap.bgPattern);
@@ -50,7 +53,7 @@ export default function RootLayout({
 }) {
   return (
     <ClerkProvider>
-      <html lang="en" className="dark" data-theme="qradar-dark" suppressHydrationWarning>
+      <html lang="en" className="dark" data-theme="obsidian-blue" suppressHydrationWarning>
         <head>
           <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
         </head>

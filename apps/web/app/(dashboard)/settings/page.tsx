@@ -157,7 +157,7 @@ export default function SettingsPage() {
         <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             <p className="text-sm font-semibold text-white">
-              {THEME_PRESETS.find((t) => t.id === appearance.theme)?.name ?? 'QRadar Dark'}
+              {THEME_PRESETS.find((t) => t.id === appearance.theme)?.name ?? 'Obsidian Blue'}
             </p>
             <p className="text-[11px] font-mono text-[#7E8B9B]">
               FONT: {FONT_PRESETS.find((f) => f.id === appearance.font)?.name ?? 'Enterprise Sans'} ·

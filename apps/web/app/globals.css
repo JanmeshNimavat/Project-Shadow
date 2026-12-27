@@ -4,12 +4,12 @@
 
 /* =====================================================================
    AEGIS MULTI-THEME DESIGN TOKEN SYSTEM
-   Themes: qradar-dark | splunk-midnight | carbon-light | amber-command |
+   Themes: obsidian-blue | abyssal-teal | daylight-slate | amber-command |
            emerald-matrix | slate-crimson
    ===================================================================== */
 
 :root,
-html[data-theme="qradar-dark"] {
+html[data-theme="obsidian-blue"] {
   --bg-banner: #070A0E;
   --bg-canvas: #0B0F14;
   --bg-sidebar: #0E131A;
@@ -31,12 +31,12 @@ html[data-theme="qradar-dark"] {
   --accent-secondary: #08BDBA;
   --accent-fg: #FFFFFF;
   --grid-line: rgba(56, 70, 88, 0.22);
-  --font-active: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-active: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --radius-active: 2px;
   --ui-zoom: 1;
 }
 
-html[data-theme="splunk-midnight"] {
+html[data-theme="abyssal-teal"] {
   --bg-banner: #060A0F;
   --bg-canvas: #0B1117;
   --bg-sidebar: #0F1720;
@@ -60,7 +60,7 @@ html[data-theme="splunk-midnight"] {
   --grid-line: rgba(0, 164, 180, 0.12);
 }
 
-html[data-theme="carbon-light"] {
+html[data-theme="daylight-slate"] {
   --bg-banner: #161616;
   --bg-canvas: #F2F4F7;
   --bg-sidebar: #FFFFFF;
@@ -161,7 +161,7 @@ html[data-contrast="high"] {
   --border-main: #64748B;
   --border-strong: #94A3B8;
 }
-html[data-contrast="high"][data-theme="carbon-light"] {
+html[data-contrast="high"][data-theme="daylight-slate"] {
   --border-main: #334155;
   --border-strong: #0F172A;
   --text-muted: #1F2937;
@@ -257,42 +257,42 @@ html[data-theme] .text-\[\#6A788A\] { color: var(--text-muted); }
 html[data-theme] .text-\[\#5C6A7B\] { color: var(--text-faint); }
 html[data-theme] .text-\[\#4E5B6B\] { color: var(--text-faint); }
 
-/* Keep headings/labels crisp dark in Carbon Daylight Light Mode */
-html[data-theme="carbon-light"] main .text-white:not(.bg-\[\#0F62FE\]):not(.bg-\[\#DA1E28\]):not(.bg-\[\#24A148\]):not(.bg-accent-blue),
-html[data-theme="carbon-light"] header .text-white:not(.bg-\[\#0F62FE\]):not(.bg-\[\#DA1E28\]),
-html[data-theme="carbon-light"] aside .text-white:not(.bg-\[\#0F62FE\]):not(.bg-\[\#DA1E28\]),
-html[data-theme="carbon-light"] nav .text-white:not(.bg-\[\#0F62FE\]),
-html[data-theme="carbon-light"] .text-white.theme-adapt {
+/* Keep headings/labels crisp dark in Daylight Slate Light Mode */
+html[data-theme="daylight-slate"] main .text-white:not(.bg-\[\#0F62FE\]):not(.bg-\[\#DA1E28\]):not(.bg-\[\#24A148\]):not(.bg-accent-blue),
+html[data-theme="daylight-slate"] header .text-white:not(.bg-\[\#0F62FE\]):not(.bg-\[\#DA1E28\]),
+html[data-theme="daylight-slate"] aside .text-white:not(.bg-\[\#0F62FE\]):not(.bg-\[\#DA1E28\]),
+html[data-theme="daylight-slate"] nav .text-white:not(.bg-\[\#0F62FE\]),
+html[data-theme="daylight-slate"] .text-white.theme-adapt {
   color: var(--text-primary);
 }
-html[data-theme="carbon-light"] .bg-\[\#0F62FE\].text-white,
-html[data-theme="carbon-light"] .bg-\[\#DA1E28\].text-white,
-html[data-theme="carbon-light"] .bg-\[\#070A0E\] .text-\[\#D0D8E2\],
-html[data-theme="carbon-light"] .bg-\[\#070A0E\] .text-\[\#E6EBF1\] {
+html[data-theme="daylight-slate"] .bg-\[\#0F62FE\].text-white,
+html[data-theme="daylight-slate"] .bg-\[\#DA1E28\].text-white,
+html[data-theme="daylight-slate"] .bg-\[\#070A0E\] .text-\[\#D0D8E2\],
+html[data-theme="daylight-slate"] .bg-\[\#070A0E\] .text-\[\#E6EBF1\] {
   color: #FFFFFF;
 }
-html[data-theme="carbon-light"] .bg-\[\#070A0E\] .bg-\[\#12171F\] {
+html[data-theme="daylight-slate"] .bg-\[\#070A0E\] .bg-\[\#12171F\] {
   background-color: #262626;
   border-color: #393939;
 }
-html[data-theme="carbon-light"] .text-\[\#C7DCFF\] {
+html[data-theme="daylight-slate"] .text-\[\#C7DCFF\] {
   color: #0043CE;
 }
-html[data-theme="carbon-light"] .text-\[\#FA4D56\] {
+html[data-theme="daylight-slate"] .text-\[\#FA4D56\] {
   color: #A2191F;
 }
-html[data-theme="carbon-light"] .text-\[\#FF9D57\] {
+html[data-theme="daylight-slate"] .text-\[\#FF9D57\] {
   color: #8A3800;
 }
-html[data-theme="carbon-light"] .text-\[\#42BE65\] {
+html[data-theme="daylight-slate"] .text-\[\#42BE65\] {
   color: #0E6027;
 }
-html[data-theme="carbon-light"] .text-\[\#F1C21B\] {
+html[data-theme="daylight-slate"] .text-\[\#F1C21B\] {
   color: #8E6A00;
 }
-html[data-theme="carbon-light"] input,
-html[data-theme="carbon-light"] select,
-html[data-theme="carbon-light"] textarea {
+html[data-theme="daylight-slate"] input,
+html[data-theme="daylight-slate"] select,
+html[data-theme="daylight-slate"] textarea {
   color: var(--text-primary);
 }
 

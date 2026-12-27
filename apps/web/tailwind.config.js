@@ -39,7 +39,7 @@ module.exports = {
       fontFamily: {
         sans: ['var(--font-active)', 'system-ui', 'sans-serif'],
         display: ['var(--font-active)', 'system-ui', 'sans-serif'],
-        mono: ['"IBM Plex Mono"', '"Cascadia Mono"', '"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Consolas', 'monospace'],
+        mono: ['"Cascadia Mono"', '"Consolas"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       borderRadius: {
         none: '0px',

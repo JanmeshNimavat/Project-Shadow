@@ -187,7 +187,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Flush Hairline KPI Strip (QRadar / Splunk ES style) */}
+      {/* Flush Hairline KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 bg-[#12171F] border border-[#26303D] divide-x divide-y lg:divide-y-0 divide-[#26303D]">
         <div className="p-4 border-l-2 border-l-[#0F62FE]">
           <div className="soc-label">Total Indexed Events</div>
@@ -263,7 +263,7 @@ export default function Dashboard() {
 
       {/* Analytics Row */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Stacked Ingestion Timeline (Splunk-style) */}
+        {/* Stacked Ingestion Timeline */}
         <section className="lg:col-span-8 soc-panel flex flex-col">
           <div className="h-9 px-4 border-b border-[#26303D] bg-[#181F29] flex items-center justify-between">
             <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-[#E6EBF1]">
