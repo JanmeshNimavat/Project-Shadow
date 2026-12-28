@@ -85,7 +85,7 @@ export default function EvidencePage() {
           classification: 'Suspicious',
           confidenceScore: 50,
           threatType: `Evidence Upload: ${file.name}`,
-          analysis: 'Uploaded directly to Evidence Vault. Run ATI Engine for classification.',
+          analysis: 'Uploaded directly to Evidence Locker. Run ATI Engine for classification.',
           indicators: [`sha256:${sha256}`],
           recommendation: 'Verify provenance and submit text/logs to ATI Engine if further triage is required.',
           rawArtifact: contentPreview,
@@ -174,7 +174,7 @@ export default function EvidencePage() {
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-3 border-b border-[#26303D]">
         <div>
           <h1 className="text-lg font-semibold tracking-tight text-white">
-            Evidence Vault &amp; Chain of Custody
+            Evidence Locker &amp; Chain of Custody
           </h1>
           <p className="text-[11px] font-mono text-[#7E8B9B] mt-0.5 tabular">
             ALGORITHM: WEB CRYPTO SHA-256 · LINKED EVENT LEDGER · ARTIFACTS: {allArtifacts.length}

@@ -11,12 +11,12 @@ import { useUIOverlay } from './AppearanceProvider';
 
 const ROUTE_TITLES: Record<string, { section: string; label: string }> = {
   '/': { section: 'OPERATIONS', label: 'COMMAND OVERVIEW' },
-  '/cases': { section: 'OPERATIONS', label: 'INCIDENT QUEUE' },
+  '/cases': { section: 'OPERATIONS', label: 'CASE DOCKET' },
   '/analyzer': { section: 'INVESTIGATION', label: 'ARTIFACT ANALYZER' },
-  '/evidence': { section: 'INVESTIGATION', label: 'EVIDENCE VAULT' },
-  '/intelligence': { section: 'INVESTIGATION', label: 'THREAT ADVISORIES' },
+  '/evidence': { section: 'INVESTIGATION', label: 'EVIDENCE LOCKER' },
+  '/intelligence': { section: 'INVESTIGATION', label: 'INTEL BRIEFINGS' },
   '/plugins': { section: 'INVESTIGATION', label: 'PLUGINS & EXTENSIONS' },
-  '/docs': { section: 'SYSTEM', label: 'TECHNICAL MANUAL' },
+  '/docs': { section: 'SYSTEM', label: 'FIELD GUIDE' },
   '/settings': { section: 'SYSTEM', label: 'CONFIGURATION' },
 };
 
@@ -205,7 +205,7 @@ export function Topnav() {
             <div className="absolute right-0 mt-1.5 w-[300px] md:w-80 bg-[#12171F] border border-[#384658] shadow-2xl z-50">
               <div className="px-3 py-2 border-b border-[#26303D] bg-[#181F29] flex items-center justify-between">
                 <span className="text-[10px] font-mono uppercase tracking-[0.08em] font-semibold text-[#E6EBF1]">
-                  Active Offense Alerts
+                  Active Case Alerts
                 </span>
                 <span className="text-[10px] font-mono text-[#7E8B9B] tabular">
                   {unresolvedAlerts.length} OPEN

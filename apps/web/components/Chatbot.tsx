@@ -32,7 +32,7 @@ function buildLocalReply(query: string, threats: ReturnType<typeof useThreats.ge
   }
 
   if (q.includes('critical') || q.includes('malicious') || q.includes('high')) {
-    if (malicious.length === 0) return 'No MALICIOUS-severity offenses currently recorded.';
+    if (malicious.length === 0) return 'No MALICIOUS-severity cases currently recorded.';
     return `CRITICAL (${malicious.length}): ${malicious
       .slice(0, 5)
       .map((c) => `${c.id} [${c.threatType} / ${c.status}]`)

@@ -199,7 +199,7 @@ function CasesContent() {
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-3 border-b border-[#26303D]">
         <div>
           <h1 className="text-lg font-semibold tracking-tight text-white">
-            Incident &amp; Offense Queue
+            Case Docket
           </h1>
           <p className="text-[11px] font-mono text-[#7E8B9B] mt-0.5 tabular">
             SHOWING {filteredThreats.length} OF {threats.length} RECORD(S) · CLICK ROW TO INSPECT
@@ -618,7 +618,7 @@ function CasesContent() {
           >
             <div className="px-5 py-3 bg-[#181F29] border-b border-[#26303D] flex justify-between items-center">
               <h2 className="text-xs font-mono font-semibold uppercase tracking-[0.08em] text-white">
-                Create New Offense / Case File
+                Create New Case File
               </h2>
               <button
                 type="button"

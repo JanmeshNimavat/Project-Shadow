@@ -3,7 +3,7 @@ export default function DocsPage() {
     <div className="max-w-4xl space-y-4 pb-8">
       <div className="pb-3 border-b border-[#26303D]">
         <h1 className="text-lg font-semibold tracking-tight text-white">
-          Technical Operations Manual
+          Aegis Field Guide
         </h1>
         <p className="text-[11px] font-mono text-[#7E8B9B] mt-0.5">
           AEGIS ARCHITECTURE · ANALYSIS PIPELINE · CUSTODY INTEGRITY · PRIVACY
@@ -84,13 +84,13 @@ export default function DocsPage() {
         <div className="p-4 space-y-3 text-xs text-[#C2CCD8] leading-relaxed">
           <ul className="space-y-2 text-[11px] text-[#A8B3C2] list-disc pl-5">
             <li>
-              <strong className="text-white">SHA-256 Chain of Custody:</strong> All artifacts and custody transitions (Captured, Analyzed, Status Changed, Transferred, Note Added, Exported, Verified) are chained via Web Crypto SHA-256. Click <em>Verify Chain</em> in Evidence Vault to detect altered or missing events.
+              <strong className="text-white">SHA-256 Chain of Custody:</strong> All artifacts and custody transitions (Captured, Analyzed, Status Changed, Transferred, Note Added, Exported, Verified) are chained via Web Crypto SHA-256. Click <em>Verify Chain</em> in Evidence Locker to detect altered or missing events.
             </li>
             <li>
               <strong className="text-white">Formula-Safe Exports:</strong> CSV exports escape RFC 4180 quotes and neutralize spreadsheet formula prefixes (<code className="font-mono text-[#08BDBA]">= + - @</code>). Print / Save PDF uses a clean light-mode print stylesheet.
             </li>
             <li>
-              <strong className="text-white">Threat Advisories:</strong> Public RSS feeds from CISA and BleepingComputer are fetched server-side from an explicit allowlist (<code className="font-mono text-[#08BDBA]">/api/intel</code>) and matched against workspace IOCs.
+              <strong className="text-white">Intel Briefings:</strong> Public RSS feeds from CISA and BleepingComputer are fetched server-side from an explicit allowlist (<code className="font-mono text-[#08BDBA]">/api/intel</code>) and matched against workspace IOCs.
             </li>
           </ul>
           <div className="p-3 bg-[#F1C21B]/10 border border-[#F1C21B]/30 text-[11px] text-[#F1C21B] font-mono">

@@ -151,7 +151,7 @@ export default function Dashboard() {
 
   const handleSimulate = async () => {
     await simulateAttack();
-    toast.success('Ingested 3 simulated offense events (tagged SIM).');
+    toast.success('Ingested 3 simulated case events (tagged SIM).');
   };
 
   const pct = (value: number) =>
@@ -243,7 +243,7 @@ export default function Dashboard() {
         </div>
 
         <Link href="/cases?status=Open" className="p-4 border-l-2 border-l-[#FF832B] hover:bg-[#181F29] transition-colors block">
-          <div className="soc-label">Active Offenses</div>
+          <div className="soc-label">Active Cases</div>
           <div className="mt-2 flex items-baseline justify-between gap-2">
             <span className="text-2xl md:text-3xl font-semibold text-white font-mono tabular">
               {metrics.activeCases}
@@ -399,19 +399,19 @@ export default function Dashboard() {
         </section>
       </div>
 
-      {/* Lower Operational Row: Offenses Queue + Live IOC/MITRE Panel */}
+      {/* Lower Operational Row: Case Docket + Live IOC/MITRE Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Recent Offenses Table */}
+        {/* Recent Docket Table */}
         <section className="lg:col-span-8 soc-panel flex flex-col overflow-hidden">
           <div className="h-9 px-4 border-b border-[#26303D] bg-[#181F29] flex items-center justify-between">
             <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-[#E6EBF1]">
-              Recent Offenses &amp; Incidents
+              Recent Docket Activity
             </h2>
             <Link
               href="/cases"
               className="text-[10px] font-mono uppercase tracking-[0.06em] text-[#4589FF] hover:text-white no-print"
             >
-              Open Full Queue →
+              Open Full Docket →
             </Link>
           </div>
           <div className="overflow-x-auto">

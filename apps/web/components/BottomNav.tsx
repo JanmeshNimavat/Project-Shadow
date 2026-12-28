@@ -20,21 +20,21 @@ const PRIMARY_ITEMS = [
     icon: 'M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z',
   },
   {
-    name: 'Queue',
+    name: 'Docket',
     href: '/cases',
     icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4',
   },
   {
-    name: 'Vault',
+    name: 'Locker',
     href: '/evidence',
     icon: 'M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z',
   },
 ];
 
 const MORE_ITEMS = [
-  { name: 'Threat Advisories', code: 'CTI', href: '/intelligence' },
+  { name: 'Intel Briefings', code: 'BRF', href: '/intelligence' },
   { name: 'Plugins & Extensions', code: 'PLG', href: '/plugins' },
-  { name: 'Technical Manual', code: 'DOC', href: '/docs' },
+  { name: 'Field Guide', code: 'FGD', href: '/docs' },
   { name: 'Configuration', code: 'CFG', href: '/settings' },
 ];
 

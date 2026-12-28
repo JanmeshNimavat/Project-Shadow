@@ -45,11 +45,11 @@ export function CommandPalette({ open, onClose }: Props) {
       // Navigation
       { id: 'nav-home', group: 'Navigate', label: 'Command Overview', hint: '/', run: () => router.push('/') },
       { id: 'nav-analyzer', group: 'Navigate', label: 'Artifact Analyzer (ATI Engine)', hint: '/analyzer', run: () => router.push('/analyzer') },
-      { id: 'nav-cases', group: 'Navigate', label: 'Incident & Offense Queue', hint: '/cases', run: () => router.push('/cases') },
-      { id: 'nav-evidence', group: 'Navigate', label: 'Evidence Vault & Chain of Custody', hint: '/evidence', run: () => router.push('/evidence') },
-      { id: 'nav-intel', group: 'Navigate', label: 'Threat Advisories (Live RSS)', hint: '/intelligence', run: () => router.push('/intelligence') },
+      { id: 'nav-cases', group: 'Navigate', label: 'Case Docket', hint: '/cases', run: () => router.push('/cases') },
+      { id: 'nav-evidence', group: 'Navigate', label: 'Evidence Locker & Chain of Custody', hint: '/evidence', run: () => router.push('/evidence') },
+      { id: 'nav-intel', group: 'Navigate', label: 'Intel Briefings (Live RSS)', hint: '/intelligence', run: () => router.push('/intelligence') },
       { id: 'nav-plugins', group: 'Navigate', label: 'Plugins & Extensions Hub', hint: '/plugins', run: () => router.push('/plugins') },
-      { id: 'nav-docs', group: 'Navigate', label: 'Technical Manual', hint: '/docs', run: () => router.push('/docs') },
+      { id: 'nav-docs', group: 'Navigate', label: 'Field Guide', hint: '/docs', run: () => router.push('/docs') },
       { id: 'nav-settings', group: 'Navigate', label: 'System Configuration', hint: '/settings', run: () => router.push('/settings') },
 
       // Controls & Display

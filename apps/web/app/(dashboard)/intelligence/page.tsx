@@ -47,9 +47,9 @@ export default function IntelligencePage() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = (await res.json()) as IntelResponse;
       setData(json);
-      if (force) toast.success(`Refreshed ${json.items.length} advisories.`);
+      if (force) toast.success(`Refreshed ${json.items.length} briefings.`);
     } catch {
-      setError('Unable to reach live threat advisory feeds.');
+      setError('Unable to reach live intel briefing feeds.');
     } finally {
       setLoading(false);
     }
@@ -77,7 +77,7 @@ export default function IntelligencePage() {
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-3 border-b border-[#26303D]">
         <div>
           <h1 className="text-lg font-semibold tracking-tight text-white">
-            Threat Intelligence Advisories
+            Live Intel Briefings
           </h1>
           <p className="text-[11px] font-mono text-[#7E8B9B] mt-0.5">
             FEEDS: CISA &amp; BLEEPINGCOMPUTER · AUTO-CORRELATED AGAINST {knownCaseIocs.size} WORKSPACE IOC(S)
@@ -141,13 +141,13 @@ export default function IntelligencePage() {
 
         {loading ? (
           <div className="p-8 text-center font-mono text-xs text-[#7E8B9B] animate-pulse">
-            &gt; polling allowlisted advisory feeds...
+            &gt; polling allowlisted briefing feeds...
           </div>
         ) : filteredItems.length === 0 ? (
           <div className="p-10 text-center font-mono text-xs text-[#7E8B9B]">
             {data?.items.length
-              ? 'NO ADVISORIES MATCH FILTER'
-              : 'NO ADVISORIES LOADED — RETRY WHEN ONLINE'}
+              ? 'NO BRIEFINGS MATCH FILTER'
+              : 'NO BRIEFINGS LOADED — RETRY WHEN ONLINE'}
           </div>
         ) : (
           <div className="divide-y divide-[#1C2430]">

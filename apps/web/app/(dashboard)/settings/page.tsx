@@ -116,7 +116,7 @@ export default function SettingsPage() {
 
           <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold text-white">Default Offense Owner</p>
+              <p className="text-xs font-semibold text-white">Default Case Owner</p>
               <p className="text-[11px] text-[#7E8B9B] mt-0.5">
                 Assigned automatically to newly ingested cases.
               </p>
