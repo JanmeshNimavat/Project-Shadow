@@ -36,7 +36,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   theme: 'obsidian-blue',
   customAccent: null,
   font: 'enterprise-sans',
-  radius: 'tactical',
+  radius: 'balanced',
   density: 'standard',
   bgPattern: 'clean',
   zoom: 100,
@@ -65,44 +65,44 @@ export const THEME_PRESETS: {
   {
     id: 'obsidian-blue',
     name: 'Obsidian Blue',
-    description: 'Deep slate + operational blue',
+    description: 'Deep graphite with calm cobalt blue',
     isLight: false,
-    swatches: ['#0B0F14', '#12171F', '#0F62FE'],
+    swatches: ['#0C0E12', '#13161C', '#3B82F6'],
   },
   {
     id: 'abyssal-teal',
     name: 'Abyssal Teal',
-    description: 'Midnight navy + precision teal',
+    description: 'Midnight slate with muted teal',
     isLight: false,
-    swatches: ['#0B1117', '#131C26', '#00A4B4'],
+    swatches: ['#0B1015', '#121A22', '#14B8A6'],
   },
   {
     id: 'daylight-slate',
     name: 'Daylight Slate',
-    description: 'High-clarity light mode for offices',
+    description: 'Clean light canvas for bright rooms',
     isLight: true,
-    swatches: ['#F2F4F7', '#FFFFFF', '#0F62FE'],
+    swatches: ['#F5F6F8', '#FFFFFF', '#2563EB'],
   },
   {
     id: 'amber-command',
     name: 'Amber Console',
-    description: 'Warm dark charcoal + amber gold',
+    description: 'Warm charcoal with subtle amber',
     isLight: false,
-    swatches: ['#0B0907', '#16120D', '#F59E0B'],
+    swatches: ['#0C0B09', '#15130F', '#D97706'],
   },
   {
     id: 'emerald-matrix',
     name: 'Signal Emerald',
-    description: 'Tactical dark green phosphor palette',
+    description: 'Dark forest slate with emerald',
     isLight: false,
-    swatches: ['#060C09', '#0E1712', '#10B981'],
+    swatches: ['#090E0B', '#101713', '#10B981'],
   },
   {
     id: 'slate-crimson',
     name: 'Crimson Obsidian',
-    description: 'Deep charcoal + crimson flare',
+    description: 'Warm charcoal with muted crimson',
     isLight: false,
-    swatches: ['#0E090B', '#181014', '#E5484D'],
+    swatches: ['#0E0A0C', '#161013', '#E5484D'],
   },
 ];
 
@@ -125,9 +125,9 @@ export const FONT_PRESETS: {
 }[] = [
   {
     id: 'enterprise-sans',
-    name: 'Enterprise Sans',
-    sample: 'System geometric sans',
-    stack: '"Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif',
+    name: 'System Sans',
+    sample: 'Clean native UI typeface',
+    stack: '-apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", system-ui, "Helvetica Neue", Arial, sans-serif',
   },
   {
     id: 'geometric',
@@ -157,21 +157,21 @@ export const FONT_PRESETS: {
 
 export const RADIUS_PRESETS: { id: RadiusPresetId; label: string; px: string }[] = [
   { id: 'sharp', label: 'Sharp', px: '0px' },
-  { id: 'tactical', label: 'Tactical', px: '2px' },
-  { id: 'balanced', label: 'Balanced', px: '6px' },
-  { id: 'soft', label: 'Soft', px: '12px' },
+  { id: 'tactical', label: 'Subtle', px: '4px' },
+  { id: 'balanced', label: 'Balanced', px: '8px' },
+  { id: 'soft', label: 'Rounded', px: '12px' },
 ];
 
 export const DENSITY_PRESETS: { id: DensityPresetId; label: string; desc: string }[] = [
-  { id: 'compact', label: 'Compact', desc: 'Max data density' },
-  { id: 'standard', label: 'Standard', desc: 'Balanced layout' },
-  { id: 'comfortable', label: 'Comfortable', desc: 'Extra spacing / touch' },
+  { id: 'compact', label: 'Compact', desc: 'More rows on screen' },
+  { id: 'standard', label: 'Standard', desc: 'Balanced spacing' },
+  { id: 'comfortable', label: 'Comfortable', desc: 'Extra breathing room' },
 ];
 
 export const BG_PATTERN_PRESETS: { id: BgPatternId; label: string }[] = [
-  { id: 'clean', label: 'Clean Flat' },
-  { id: 'grid', label: 'Tactical Grid' },
-  { id: 'scanlines', label: 'Scanlines' },
+  { id: 'clean', label: 'Solid' },
+  { id: 'grid', label: 'Dot Grid' },
+  { id: 'scanlines', label: 'Subtle Lines' },
 ];
 
 export function clampZoom(zoom: number): number {
@@ -219,7 +219,7 @@ export function applyAppearanceToDocument(settings: AppearanceSettings): void {
   const fontPreset = FONT_PRESETS.find((f) => f.id === safeFont) ?? FONT_PRESETS[0]!;
   root.style.setProperty('--font-active', fontPreset.stack);
 
-  const radiusPreset = RADIUS_PRESETS.find((r) => r.id === settings.radius) ?? RADIUS_PRESETS[1]!;
+  const radiusPreset = RADIUS_PRESETS.find((r) => r.id === settings.radius) ?? RADIUS_PRESETS[2]!;
   root.style.setProperty('--radius-active', radiusPreset.px);
 
   const clampedZoom = clampZoom(settings.zoom);

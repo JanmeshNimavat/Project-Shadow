@@ -38,40 +38,41 @@ export function AppearanceDrawer({ open, onClose }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-[140] bg-black/60 flex justify-end no-print"
+      className="fixed inset-0 z-[140] ui-overlay flex justify-end no-print"
       onClick={onClose}
     >
       <aside
-        aria-label="Appearance and Accessibility Studio"
-        className="w-full max-w-md bg-[#0E131A] border-l border-[#384658] h-full flex flex-col overflow-hidden"
+        aria-label="Appearance Studio"
+        className="w-full max-w-md bg-[var(--bg-panel)] border-l border-[var(--border-main)] h-full flex flex-col overflow-hidden shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="px-4 py-3 bg-[#181F29] border-b border-[#26303D] flex items-center justify-between shrink-0">
+        <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between shrink-0">
           <div>
-            <h2 className="text-xs font-mono font-semibold uppercase tracking-[0.08em] text-white">
-              Appearance &amp; Display Studio
+            <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+              Appearance
             </h2>
-            <p className="text-[10px] font-mono text-[#7E8B9B] mt-0.5">
-              Live theme, typography, density, zoom &amp; accessibility
+            <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
+              Theme, typography, density, scale, and accessibility
             </p>
           </div>
           <button
             type="button"
             aria-label="Close appearance drawer"
             onClick={onClose}
-            className="h-7 px-2 border border-[#384658] bg-[#12171F] text-xs font-mono text-[#A8B3C2] hover:text-white"
+            className="ui-close-btn"
           >
-            ESC
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
           </button>
         </div>
 
-        <div className="p-4 overflow-y-auto space-y-5 flex-1">
-          {/* 1. Zoom & Scaling */}
-          <section className="space-y-2">
+        <div className="p-5 overflow-y-auto space-y-6 flex-1">
+          {/* Zoom & Scaling */}
+          <section className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="soc-label">Zoom / UI Scale</span>
-              <span className="text-xs font-mono font-semibold text-white tabular">
+              <span className="ui-label">Interface scale</span>
+              <span className="text-[12px] font-mono font-medium text-[var(--text-primary)] tabular">
                 {appearance.zoom}%
               </span>
             </div>
@@ -80,7 +81,7 @@ export function AppearanceDrawer({ open, onClose }: Props) {
                 type="button"
                 aria-label="Zoom out"
                 onClick={() => setAppearance({ zoom: clampZoom(appearance.zoom - 5) })}
-                className="w-9 h-8 bg-[#12171F] hover:bg-[#181F29] border border-[#26303D] text-sm font-mono text-white"
+                className="ui-btn-secondary w-9 h-8 p-0"
               >
                 −
               </button>
@@ -92,42 +93,42 @@ export function AppearanceDrawer({ open, onClose }: Props) {
                 step={5}
                 value={appearance.zoom}
                 onChange={(e) => setAppearance({ zoom: clampZoom(Number(e.target.value)) })}
-                className="flex-1 accent-[#0F62FE] cursor-pointer"
+                className="flex-1 accent-[var(--accent)] cursor-pointer"
               />
               <button
                 type="button"
                 aria-label="Zoom in"
                 onClick={() => setAppearance({ zoom: clampZoom(appearance.zoom + 5) })}
-                className="w-9 h-8 bg-[#12171F] hover:bg-[#181F29] border border-[#26303D] text-sm font-mono text-white"
+                className="ui-btn-secondary w-9 h-8 p-0"
               >
                 +
               </button>
             </div>
-            <div className="grid grid-cols-5 gap-1">
+            <div className="grid grid-cols-5 gap-1.5">
               {[85, 100, 115, 125, 140].map((pct) => (
                 <button
                   key={pct}
                   type="button"
                   onClick={() => setAppearance({ zoom: pct })}
-                  className={`h-7 text-[10px] font-mono border tabular ${
+                  className={`h-7 text-[11px] font-medium tabular rounded-[var(--radius-active)] border transition-colors ${
                     appearance.zoom === pct
-                      ? 'bg-[#0F62FE] border-[#0F62FE] text-white font-semibold'
-                      : 'bg-[#0B0F14] border-[#26303D] text-[#A8B3C2] hover:bg-[#181F29]'
+                      ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-fg)]'
+                      : 'bg-[var(--bg-input)] border-[var(--border-main)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]'
                   }`}
                 >
                   {pct}%
                 </button>
               ))}
             </div>
-            <p className="text-[10px] font-mono text-[#6A788A]">
-              Shortcuts: Ctrl/Cmd + (+ / − / 0)
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Shortcuts: Ctrl / Cmd with +, −, or 0
             </p>
           </section>
 
-          {/* 2. Color Theme Presets */}
-          <section className="space-y-2 border-t border-[#26303D] pt-4">
-            <span className="soc-label block">Color Theme</span>
-            <div className="grid grid-cols-2 gap-2">
+          {/* Theme Presets */}
+          <section className="space-y-2.5 border-t border-[var(--border-subtle)] pt-5">
+            <span className="ui-label block">Color theme</span>
+            <div className="grid grid-cols-2 gap-2.5">
               {THEME_PRESETS.map((preset) => {
                 const active = appearance.theme === preset.id;
                 return (
@@ -135,30 +136,30 @@ export function AppearanceDrawer({ open, onClose }: Props) {
                     key={preset.id}
                     type="button"
                     onClick={() => setAppearance({ theme: preset.id, customAccent: null })}
-                    className={`p-2.5 border text-left transition-colors ${
+                    className={`p-3 rounded-[var(--radius-active)] border text-left transition-all ${
                       active
-                        ? 'bg-[#181F29] border-[#0F62FE]'
-                        : 'bg-[#0B0F14] border-[#26303D] hover:bg-[#12171F]'
+                        ? 'bg-[var(--bg-elevated)] border-[var(--accent)] ring-1 ring-[var(--accent)]/40'
+                        : 'bg-[var(--bg-input)] border-[var(--border-main)] hover:bg-[var(--bg-elevated)]'
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-1.5">
+                    <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center gap-1">
                         {preset.swatches.map((hex) => (
                           <span
                             key={hex}
-                            className="w-3.5 h-3.5 border border-black/30"
+                            className="w-3.5 h-3.5 rounded-full border border-black/20"
                             style={{ backgroundColor: hex }}
                           />
                         ))}
                       </div>
                       {active && (
-                        <span className="text-[9px] font-mono text-[#4589FF] font-bold">
-                          ACTIVE
-                        </span>
+                        <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]" />
                       )}
                     </div>
-                    <div className="text-xs font-semibold text-white">{preset.name}</div>
-                    <div className="text-[10px] text-[#7E8B9B] leading-tight mt-0.5">
+                    <div className="text-[12px] font-semibold text-[var(--text-primary)]">
+                      {preset.name}
+                    </div>
+                    <div className="text-[11px] text-[var(--text-muted)] leading-snug mt-0.5">
                       {preset.description}
                     </div>
                   </button>
@@ -167,21 +168,21 @@ export function AppearanceDrawer({ open, onClose }: Props) {
             </div>
           </section>
 
-          {/* 3. Custom Accent Color */}
-          <section className="space-y-2 border-t border-[#26303D] pt-4">
+          {/* Accent Highlight */}
+          <section className="space-y-2.5 border-t border-[var(--border-subtle)] pt-5">
             <div className="flex items-center justify-between">
-              <span className="soc-label">Accent Highlight</span>
+              <span className="ui-label">Accent color</span>
               {appearance.customAccent && (
                 <button
                   type="button"
                   onClick={() => setAppearance({ customAccent: null })}
-                  className="text-[10px] font-mono text-[#4589FF] hover:underline"
+                  className="text-[11px] font-medium text-[var(--accent-text)] hover:underline"
                 >
-                  Use Theme Default
+                  Reset to theme
                 </button>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
               {ACCENT_SWATCHES.map((sw) => {
                 const active = appearance.customAccent?.toLowerCase() === sw.hex.toLowerCase();
                 return (
@@ -191,32 +192,34 @@ export function AppearanceDrawer({ open, onClose }: Props) {
                     title={sw.name}
                     aria-label={`Accent ${sw.name}`}
                     onClick={() => setAppearance({ customAccent: sw.hex })}
-                    className={`w-7 h-7 border-2 transition-transform ${
-                      active ? 'border-white scale-110' : 'border-transparent hover:scale-105'
+                    className={`w-6 h-6 rounded-full transition-transform ${
+                      active
+                        ? 'ring-2 ring-offset-2 ring-offset-[var(--bg-panel)] ring-[var(--text-primary)] scale-110'
+                        : 'hover:scale-110'
                     }`}
                     style={{ backgroundColor: sw.hex }}
                   />
                 );
               })}
               <label
-                className="h-7 px-2 bg-[#0B0F14] border border-[#26303D] flex items-center gap-1.5 text-[10px] font-mono text-[#D0D8E2] cursor-pointer"
+                className="h-7 px-2.5 rounded-full bg-[var(--bg-input)] border border-[var(--border-main)] flex items-center gap-1.5 text-[11px] font-mono text-[var(--text-secondary)] cursor-pointer"
                 title="Pick any custom hex color"
               >
                 <input
                   type="color"
                   aria-label="Custom accent hex color"
-                  value={appearance.customAccent ?? '#0F62FE'}
+                  value={appearance.customAccent ?? '#3B82F6'}
                   onChange={(e) => setAppearance({ customAccent: e.target.value })}
-                  className="w-4 h-4 bg-transparent border-0 p-0 cursor-pointer"
+                  className="w-3.5 h-3.5 bg-transparent border-0 p-0 cursor-pointer rounded-full"
                 />
                 <span>{appearance.customAccent ?? 'Custom'}</span>
               </label>
             </div>
           </section>
 
-          {/* 4. Font Family */}
-          <section className="space-y-2 border-t border-[#26303D] pt-4">
-            <span className="soc-label block">Typography / Font Family</span>
+          {/* Font Family */}
+          <section className="space-y-2.5 border-t border-[var(--border-subtle)] pt-5">
+            <span className="ui-label block">Font family</span>
             <div className="space-y-1.5">
               {FONT_PRESETS.map((f) => {
                 const active = appearance.font === f.id;
@@ -225,38 +228,40 @@ export function AppearanceDrawer({ open, onClose }: Props) {
                     key={f.id}
                     type="button"
                     onClick={() => setAppearance({ font: f.id })}
-                    className={`w-full px-3 py-2 border flex items-center justify-between text-left ${
+                    className={`w-full px-3.5 py-2.5 rounded-[var(--radius-active)] border flex items-center justify-between text-left transition-colors ${
                       active
-                        ? 'bg-[#181F29] border-[#0F62FE]'
-                        : 'bg-[#0B0F14] border-[#26303D] hover:bg-[#12171F]'
+                        ? 'bg-[var(--bg-elevated)] border-[var(--accent)]'
+                        : 'bg-[var(--bg-input)] border-[var(--border-main)] hover:bg-[var(--bg-elevated)]'
                     }`}
                     style={{ fontFamily: f.stack }}
                   >
                     <div>
-                      <div className="text-xs font-semibold text-white">{f.name}</div>
-                      <div className="text-[10px] text-[#7E8B9B]">{f.sample}</div>
+                      <div className="text-[13px] font-medium text-[var(--text-primary)]">
+                        {f.name}
+                      </div>
+                      <div className="text-[11px] text-[var(--text-muted)]">{f.sample}</div>
                     </div>
-                    <span className="text-xs text-[#D0D8E2]">Aa Bb 09</span>
+                    <span className="text-[13px] text-[var(--text-secondary)]">Aa Bb 09</span>
                   </button>
                 );
               })}
             </div>
           </section>
 
-          {/* 5. Style, Radius, Density & Surface */}
-          <section className="space-y-3 border-t border-[#26303D] pt-4">
+          {/* Style, Density & Pattern */}
+          <section className="space-y-4 border-t border-[var(--border-subtle)] pt-5">
             <div>
-              <span className="soc-label block mb-1.5">Corner Style</span>
-              <div className="grid grid-cols-4 gap-1">
+              <span className="ui-label block mb-2">Corner radius</span>
+              <div className="grid grid-cols-4 gap-1.5">
                 {RADIUS_PRESETS.map((r) => (
                   <button
                     key={r.id}
                     type="button"
                     onClick={() => setAppearance({ radius: r.id })}
-                    className={`h-8 text-[10px] font-mono border ${
+                    className={`h-8 text-[12px] font-medium rounded-[var(--radius-active)] border transition-colors ${
                       appearance.radius === r.id
-                        ? 'bg-[#0F62FE] border-[#0F62FE] text-white font-semibold'
-                        : 'bg-[#0B0F14] border-[#26303D] text-[#A8B3C2] hover:bg-[#181F29]'
+                        ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-fg)]'
+                        : 'bg-[var(--bg-input)] border-[var(--border-main)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]'
                     }`}
                   >
                     {r.label}
@@ -266,38 +271,38 @@ export function AppearanceDrawer({ open, onClose }: Props) {
             </div>
 
             <div>
-              <span className="soc-label block mb-1.5">Information Density</span>
-              <div className="grid grid-cols-3 gap-1">
+              <span className="ui-label block mb-2">Table density</span>
+              <div className="grid grid-cols-3 gap-1.5">
                 {DENSITY_PRESETS.map((d) => (
                   <button
                     key={d.id}
                     type="button"
                     onClick={() => setAppearance({ density: d.id })}
-                    className={`py-2 px-1 text-center border ${
+                    className={`py-2 px-1.5 rounded-[var(--radius-active)] border text-center transition-colors ${
                       appearance.density === d.id
-                        ? 'bg-[#0F62FE] border-[#0F62FE] text-white font-semibold'
-                        : 'bg-[#0B0F14] border-[#26303D] text-[#A8B3C2] hover:bg-[#181F29]'
+                        ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-fg)]'
+                        : 'bg-[var(--bg-input)] border-[var(--border-main)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]'
                     }`}
                   >
-                    <div className="text-[10px] font-mono uppercase">{d.label}</div>
-                    <div className="text-[9px] opacity-80">{d.desc}</div>
+                    <div className="text-[12px] font-medium">{d.label}</div>
+                    <div className="text-[10px] opacity-75">{d.desc}</div>
                   </button>
                 ))}
               </div>
             </div>
 
             <div>
-              <span className="soc-label block mb-1.5">Workspace Background</span>
-              <div className="grid grid-cols-3 gap-1">
+              <span className="ui-label block mb-2">Canvas surface</span>
+              <div className="grid grid-cols-3 gap-1.5">
                 {BG_PATTERN_PRESETS.map((p) => (
                   <button
                     key={p.id}
                     type="button"
                     onClick={() => setAppearance({ bgPattern: p.id })}
-                    className={`h-8 text-[10px] font-mono border ${
+                    className={`h-8 text-[12px] font-medium rounded-[var(--radius-active)] border transition-colors ${
                       appearance.bgPattern === p.id
-                        ? 'bg-[#0F62FE] border-[#0F62FE] text-white font-semibold'
-                        : 'bg-[#0B0F14] border-[#26303D] text-[#A8B3C2] hover:bg-[#181F29]'
+                        ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-fg)]'
+                        : 'bg-[var(--bg-input)] border-[var(--border-main)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]'
                     }`}
                   >
                     {p.label}
@@ -307,74 +312,66 @@ export function AppearanceDrawer({ open, onClose }: Props) {
             </div>
           </section>
 
-          {/* 6. Layout & Accessibility Toggles */}
-          <section className="space-y-2 border-t border-[#26303D] pt-4">
-            <span className="soc-label block">Layout &amp; Accessibility</span>
+          {/* Layout & Accessibility */}
+          <section className="space-y-2 border-t border-[var(--border-subtle)] pt-5">
+            <span className="ui-label block mb-2">Layout &amp; accessibility</span>
             {[
               {
-                label: 'Compact Sidebar Rail (Icons)',
+                label: 'Collapse sidebar to icons',
                 checked: appearance.sidebarCollapsed,
                 onToggle: () =>
                   setAppearance({ sidebarCollapsed: !appearance.sidebarCollapsed }),
               },
               {
-                label: 'High-Contrast Borders & Focus',
+                label: 'High-contrast borders & focus rings',
                 checked: appearance.highContrast,
                 onToggle: () =>
                   setAppearance({ highContrast: !appearance.highContrast }),
               },
               {
-                label: 'Reduced Motion',
+                label: 'Reduce animations & motion',
                 checked: appearance.reducedMotion,
                 onToggle: () =>
                   setAppearance({ reducedMotion: !appearance.reducedMotion }),
               },
               {
-                label: 'Fullscreen Mode (SOC Wall)',
+                label: 'Fullscreen mode',
                 checked: isFullscreen,
                 onToggle: toggleFullscreen,
               },
             ].map((item) => (
-              <button
+              <div
                 key={item.label}
-                type="button"
-                role="switch"
-                aria-checked={item.checked}
-                onClick={item.onToggle}
-                className="w-full px-3 py-2 bg-[#0B0F14] border border-[#26303D] hover:bg-[#12171F] flex items-center justify-between text-xs"
+                className="px-3.5 py-2.5 rounded-[var(--radius-active)] bg-[var(--bg-input)] border border-[var(--border-subtle)] flex items-center justify-between gap-3"
               >
-                <span className="text-[#D0D8E2]">{item.label}</span>
-                <span
-                  className={`px-2 py-0.5 text-[10px] font-mono uppercase border ${
-                    item.checked
-                      ? 'bg-[#24A148]/20 border-[#24A148]/60 text-[#42BE65] font-semibold'
-                      : 'bg-[#12171F] border-[#384658] text-[#7E8B9B]'
-                  }`}
+                <span className="text-[13px] text-[var(--text-body)]">{item.label}</span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label={item.label}
+                  aria-checked={item.checked}
+                  onClick={item.onToggle}
+                  className="ui-switch"
                 >
-                  {item.checked ? 'ON' : 'OFF'}
-                </span>
-              </button>
+                  <span className="ui-switch-thumb" />
+                </button>
+              </div>
             ))}
           </section>
         </div>
 
-        {/* Footer */}
-        <div className="px-4 py-3 bg-[#12171F] border-t border-[#26303D] flex items-center justify-between shrink-0">
+        <div className="px-5 py-3.5 border-t border-[var(--border-subtle)] bg-[var(--bg-sidebar)] flex items-center justify-between shrink-0">
           <button
             type="button"
             onClick={() => {
               resetAppearance();
-              toast.success('Reset appearance to default Obsidian Blue.');
+              toast.success('Appearance reset to defaults.');
             }}
-            className="h-8 px-3 bg-[#181F29] hover:bg-[#222B38] border border-[#384658] text-[11px] font-mono uppercase text-[#D0D8E2]"
+            className="ui-btn-ghost"
           >
-            Reset Defaults
+            Reset defaults
           </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-8 px-4 bg-[#0F62FE] text-white text-[11px] font-mono font-semibold uppercase"
-          >
+          <button type="button" onClick={onClose} className="ui-btn-primary">
             Done
           </button>
         </div>

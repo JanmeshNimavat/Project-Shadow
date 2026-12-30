@@ -26,28 +26,28 @@ function buildLocalReply(query: string, threats: ReturnType<typeof useThreats.ge
 
   if (q.includes('summary') || q.includes('status') || q.includes('how many') || q.includes('count')) {
     if (total === 0) {
-      return 'WORKSPACE: 0 recorded cases. Submit telemetry via Artifact Analyzer (ATI) or open a manual incident record.';
+      return 'No cases recorded yet. Submit an artifact in Artifact Analyzer or create a case in Case Docket.';
     }
-    return `SUMMARY: ${total} total | ${malicious.length} MALICIOUS | ${suspicious.length} SUSPICIOUS | ${openCases.length} OPEN/INVESTIGATING. Latest: ${threats[0]?.id} (${threats[0]?.threatType}).`;
+    return `You have ${total} total case(s): ${malicious.length} malicious, ${suspicious.length} suspicious, and ${openCases.length} currently open or investigating. Latest case: ${threats[0]?.id} (${threats[0]?.threatType}).`;
   }
 
   if (q.includes('critical') || q.includes('malicious') || q.includes('high')) {
-    if (malicious.length === 0) return 'No MALICIOUS-severity cases currently recorded.';
-    return `CRITICAL (${malicious.length}): ${malicious
+    if (malicious.length === 0) return 'No malicious-severity cases are currently recorded.';
+    return `Malicious cases (${malicious.length}): ${malicious
       .slice(0, 5)
-      .map((c) => `${c.id} [${c.threatType} / ${c.status}]`)
+      .map((c) => `${c.id} (${c.threatType} — ${c.status})`)
       .join('; ')}.`;
   }
 
   if (q.includes('ioc') || q.includes('indicator') || /\bips?\b/.test(q) || q.includes('hash')) {
     const pastedIocs = extractIOCs(query);
     if (pastedIocs.length > 0) {
-      return `EXTRACTED IOCs: ${pastedIocs.join(', ')}. Run /ioc or submit to ATI Engine to hash and persist.`;
+      return `Extracted IOCs: ${pastedIocs.join(', ')}. Use /ioc or open Artifact Analyzer to hash and log them.`;
     }
     const allIocs = Array.from(new Set(threats.flatMap((t) => t.indicators))).slice(0, 12);
     return allIocs.length > 0
-      ? `ACTIVE IOCs (${allIocs.length}): ${allIocs.join(', ')}.`
-      : 'No indicators extracted across recorded cases.';
+      ? `Observed indicators (${allIocs.length}): ${allIocs.join(', ')}.`
+      : 'No indicators have been extracted yet.';
   }
 
   const matchedCase = threats.find(
@@ -56,18 +56,24 @@ function buildLocalReply(query: string, threats: ReturnType<typeof useThreats.ge
       t.threatType.toLowerCase().split(/\s+/).some((w) => w.length > 4 && q.includes(w)),
   );
   if (matchedCase) {
-    return `${matchedCase.id} :: ${matchedCase.threatType} [${matchedCase.classification.toUpperCase()} / ${matchedCase.confidenceScore}% / ${matchedCase.status.toUpperCase()}]. ACTION: ${matchedCase.recommendation}`;
+    return `${matchedCase.id} — ${matchedCase.threatType} (${matchedCase.classification}, ${matchedCase.confidenceScore}%, ${matchedCase.status}). Recommended action: ${matchedCase.recommendation}`;
   }
 
-  return `LOCAL MODE (${total} cases indexed). Type "/" to invoke plugins (/cve, /rdap, /url, /ioc, /mitre, /hash, /cases, /advisories), or ask "summary" / "critical".`;
+  return `Running in local mode (${total} cases indexed). Type "/" for plugins (/cve, /rdap, /url, /ioc, /mitre, /hash, /cases, /advisories), or ask for a summary or critical alerts.`;
 }
 
 const INITIAL_MESSAGE: Message = {
   id: 'init-1',
   sender: 'ai',
-  text: 'ATI Copilot ready. Type "/" to run plugins (/cve, /rdap, /url, /ioc, /mitre, /hash, /cases, /advisories) or ask about your workspace.',
+  text: 'Ask about your cases, paste an indicator, or type "/" to run an enabled tool plugin.',
   timestamp: new Date(0).toISOString(),
 };
+
+const QUICK_PROMPTS = [
+  'Summarize workspace',
+  'Critical cases',
+  '/cve CVE-2024-3094',
+];
 
 export function Chatbot() {
   const { isSignedIn } = useAuth();
@@ -76,8 +82,8 @@ export function Chatbot() {
   const customPlugins = useThreats((s) => s.customPlugins);
 
   const [isOpen, setIsOpen] = useState(false);
-  const [modeLabel, setModeLabel] = useState<'CLOUD AI' | 'LOCAL'>(
-    isSignedIn ? 'CLOUD AI' : 'LOCAL',
+  const [modeLabel, setModeLabel] = useState<'Cloud AI' | 'Local'>(
+    isSignedIn ? 'Cloud AI' : 'Local',
   );
   const [messages, setMessages] = useState<Message[]>([INITIAL_MESSAGE]);
   const [inputValue, setInputValue] = useState('');
@@ -98,15 +104,15 @@ export function Chatbot() {
   }, [inputValue, enabledPlugins]);
 
   useEffect(() => {
-    setModeLabel(isSignedIn ? 'CLOUD AI' : 'LOCAL');
+    setModeLabel(isSignedIn ? 'Cloud AI' : 'Local');
   }, [isSignedIn]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isTyping]);
 
-  const sendMessage = async () => {
-    const text = inputValue.trim();
+  const sendMessage = async (overrideText?: string) => {
+    const text = (overrideText ?? inputValue).trim();
     if (!text || isTyping) return;
 
     const userMessage: Message = {
@@ -122,7 +128,6 @@ export function Chatbot() {
     setIsTyping(true);
 
     try {
-      // 1. Explicit slash command invokes matching enabled plugin
       if (text.startsWith('/')) {
         const spaceIdx = text.indexOf(' ');
         const cmd = (spaceIdx === -1 ? text : text.slice(0, spaceIdx)).toLowerCase();
@@ -145,7 +150,6 @@ export function Chatbot() {
         }
       }
 
-      // 2. Auto-detect CVE ID if cve-lookup plugin is enabled
       const cvePlugin = enabledPlugins.find((p) => p.id === 'cve-lookup');
       const cveHit = text.match(/\bCVE-\d{4}-\d{4,7}\b/i);
       if (cvePlugin && cveHit && !isSignedIn) {
@@ -158,15 +162,14 @@ export function Chatbot() {
             text: result.output,
             timestamp: new Date().toISOString(),
             source: 'network-plugin',
-            pluginBadge: `AUTO ${cvePlugin.slashCommand} · ${cvePlugin.name}`,
+            pluginBadge: `Auto ${cvePlugin.slashCommand}`,
           },
         ]);
         return;
       }
 
-      // 3. Local mode fallback when signed out
       if (!isSignedIn) {
-        setModeLabel('LOCAL');
+        setModeLabel('Local');
         setMessages((prev) => [
           ...prev,
           {
@@ -214,7 +217,7 @@ export function Chatbot() {
       });
 
       if (!res.ok) {
-        setModeLabel('LOCAL');
+        setModeLabel('Local');
         setMessages((prev) => [
           ...prev,
           {
@@ -229,7 +232,7 @@ export function Chatbot() {
       }
 
       const data = await res.json();
-      setModeLabel('CLOUD AI');
+      setModeLabel('Cloud AI');
       setMessages((prev) => [
         ...prev,
         {
@@ -241,7 +244,7 @@ export function Chatbot() {
         },
       ]);
     } catch {
-      setModeLabel('LOCAL');
+      setModeLabel('Local');
       setMessages((prev) => [
         ...prev,
         {
@@ -277,113 +280,135 @@ export function Chatbot() {
   };
 
   return (
-    <div className="fixed bottom-16 md:bottom-0 right-3 md:right-6 z-[100] flex flex-col items-end pointer-events-none no-print">
+    <div className="fixed bottom-20 md:bottom-5 right-4 md:right-6 z-[100] flex flex-col items-end gap-2.5 pointer-events-none no-print">
       {isOpen && (
-        <div className="pointer-events-auto w-[calc(100vw-1.5rem)] max-w-[410px] h-[460px] max-h-[calc(100vh-120px)] bg-[#0E131A] border border-[#384658] border-b-0 flex flex-col shadow-2xl">
-          {/* Console titlebar */}
-          <div className="h-9 px-3 bg-[#181F29] border-b border-[#26303D] flex items-center justify-between shrink-0">
-            <div className="flex items-center gap-2">
-              <span
-                className={`w-2 h-2 ${
-                  modeLabel === 'CLOUD AI' ? 'bg-[#24A148]' : 'bg-[#F1C21B]'
-                }`}
-              />
-              <span className="text-[11px] font-mono font-semibold tracking-[0.08em] text-white">
-                ATI COPILOT
-              </span>
-              <span className="text-[9px] font-mono px-1.5 py-0.5 border border-[#384658] text-[#A8B3C2]">
-                {modeLabel} · {enabledPlugins.length} PLG
-              </span>
+        <div className="pointer-events-auto w-[calc(100vw-2rem)] max-w-[390px] h-[500px] max-h-[calc(100vh-140px)] ui-modal overflow-hidden flex flex-col">
+          {/* Header */}
+          <div className="px-4 py-3 border-b border-[var(--border-subtle)] flex items-center justify-between shrink-0 bg-[var(--bg-elevated)]/60">
+            <div className="flex items-center gap-2.5">
+              <div className="w-6 h-6 rounded-[var(--radius-active)] bg-[var(--accent-soft)] flex items-center justify-center">
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    modeLabel === 'Cloud AI' ? 'bg-[var(--success)]' : 'bg-[var(--warning)]'
+                  }`}
+                />
+              </div>
+              <div>
+                <div className="text-[13px] font-semibold text-[var(--text-primary)] leading-tight">
+                  Copilot
+                </div>
+                <div className="text-[11px] text-[var(--text-muted)] leading-tight">
+                  {modeLabel} · {enabledPlugins.length} plugins enabled
+                </div>
+              </div>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-0.5">
               <button
                 type="button"
                 onClick={() => setMessages([INITIAL_MESSAGE])}
-                className="px-2 py-0.5 text-[10px] font-mono text-[#7E8B9B] hover:text-white"
+                className="ui-btn-ghost h-7 px-2 text-[11px]"
               >
-                CLR
+                Clear
               </button>
               <button
                 type="button"
-                aria-label="Minimize copilot"
+                aria-label="Close copilot"
                 onClick={() => setIsOpen(false)}
-                className="px-1.5 py-0.5 text-xs font-mono text-[#7E8B9B] hover:text-white"
+                className="ui-close-btn"
               >
-                _
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
               </button>
             </div>
           </div>
 
           {/* Messages */}
-          <div className="flex-1 p-3 overflow-y-auto space-y-2.5 bg-[#0B0F14]">
+          <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-[var(--bg-panel)]">
             {messages.map((msg) => (
               <div
                 key={msg.id}
-                className={`border-l-2 pl-2.5 py-1 ${
-                  msg.sender === 'user'
-                    ? 'border-[#0F62FE] bg-[#12171F]'
-                    : 'border-[#08BDBA] bg-[#0F141B]'
+                className={`flex flex-col ${
+                  msg.sender === 'user' ? 'items-end' : 'items-start'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2 text-[9px] font-mono text-[#6A788A] mb-0.5 flex-wrap">
-                  <span className={msg.sender === 'user' ? 'text-[#4589FF]' : 'text-[#08BDBA]'}>
-                    {msg.sender === 'user'
-                      ? 'ANALYST'
-                      : msg.source === 'local'
-                      ? 'ATI // LOCAL'
-                      : msg.source?.includes('plugin')
-                      ? 'ATI // PLUGIN'
-                      : `ATI // ${(msg.source ?? 'AI').toUpperCase()}`}
+                {msg.pluginBadge && (
+                  <span className="mb-1 px-2 py-0.5 rounded-full text-[10px] font-mono bg-[var(--accent-soft)] text-[var(--accent-text)]">
+                    {msg.pluginBadge}
                   </span>
-                  {msg.pluginBadge && (
-                    <span className="px-1.5 py-0.2 bg-[#0F62FE]/15 border border-[#0F62FE]/40 text-[#4589FF]">
-                      {msg.pluginBadge}
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-[#E6EBF1] font-mono whitespace-pre-wrap break-words leading-relaxed">
+                )}
+                <div
+                  className={`max-w-[88%] px-3.5 py-2.5 text-[13px] leading-relaxed whitespace-pre-wrap break-words rounded-xl ${
+                    msg.sender === 'user'
+                      ? 'bg-[var(--accent)] text-[var(--accent-fg)] rounded-br-sm'
+                      : 'bg-[var(--bg-elevated)] text-[var(--text-body)] border border-[var(--border-subtle)] rounded-bl-sm'
+                  }`}
+                >
                   {msg.text}
-                </p>
+                </div>
               </div>
             ))}
+
+            {messages.length === 1 && !isTyping && (
+              <div className="pt-2 flex flex-wrap gap-1.5">
+                {QUICK_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    onClick={() => void sendMessage(prompt)}
+                    className="px-2.5 py-1.5 rounded-full border border-[var(--border-main)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-elevated)] text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            )}
+
             {isTyping && (
-              <div className="text-[10px] font-mono text-[#08BDBA] animate-pulse pl-2">
-                &gt; executing...
+              <div className="flex items-center gap-2 text-[12px] text-[var(--text-muted)] px-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] animate-pulse" />
+                <span>Thinking...</span>
               </div>
             )}
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Slash command autocomplete popup */}
+          {/* Slash command menu */}
           {slashSuggestions.length > 0 && (
-            <div className="border-t border-[#26303D] bg-[#12171F] max-h-40 overflow-y-auto divide-y divide-[#1C2430]">
+            <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)] max-h-40 overflow-y-auto divide-y divide-[var(--border-subtle)]">
               {slashSuggestions.map((p) => (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => setInputValue(`${p.slashCommand} `)}
-                  className="w-full px-3 py-1.5 text-left hover:bg-[#181F29] flex items-center justify-between gap-2 text-[11px] font-mono"
+                  className="w-full px-3.5 py-2 text-left hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 text-[12px]"
                 >
-                  <span className="text-[#08BDBA] font-bold">{p.slashCommand}</span>
-                  <span className="text-[#9AA6B5] truncate flex-1">{p.name}</span>
-                  <span className="text-[9px] text-[#6A788A]">{p.permission === 'LOCAL_ONLY' ? 'LOCAL' : 'NET'}</span>
+                  <span className="font-mono font-medium text-[var(--accent-text)]">
+                    {p.slashCommand}
+                  </span>
+                  <span className="text-[var(--text-secondary)] truncate flex-1">
+                    {p.name}
+                  </span>
+                  <span className="text-[10px] text-[var(--text-muted)]">
+                    {p.permission === 'LOCAL_ONLY' ? 'Local' : 'Web'}
+                  </span>
                 </button>
               ))}
             </div>
           )}
 
-          {/* Input */}
-          <div className="p-2.5 border-t border-[#26303D] bg-[#12171F]">
-            <div className="flex items-center gap-1.5">
+          {/* Composer */}
+          <div className="p-3 border-t border-[var(--border-subtle)] bg-[var(--bg-sidebar)]">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 aria-label="Attach artifact"
                 onClick={() => fileInputRef.current?.click()}
-                className="h-8 px-2 border border-[#26303D] bg-[#0B0F14] text-[#7E8B9B] hover:text-white shrink-0"
-                title="Attach file to extract IOCs / SHA-256"
+                className="w-9 h-9 rounded-[var(--radius-active)] border border-[var(--border-main)] bg-[var(--bg-input)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center shrink-0 transition-colors"
+                title="Attach file to extract IOCs or SHA-256"
               >
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
                 </svg>
               </button>
               <input
@@ -403,35 +428,37 @@ export function Chatbot() {
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') void sendMessage();
                 }}
-                placeholder='> Type "/" for plugins or ask...'
-                className="flex-1 h-8 bg-[#0B0F14] border border-[#26303D] px-2.5 text-xs font-mono text-white focus:outline-none focus:border-[#0F62FE] placeholder:text-[#5C6A7B]"
+                placeholder='Ask anything or type "/"...'
+                className="ui-input flex-1 h-9"
               />
               <button
                 type="button"
+                aria-label="Send message"
                 onClick={() => void sendMessage()}
                 disabled={!inputValue.trim() || isTyping}
-                className="h-8 px-3 bg-[#0F62FE] hover:bg-[#0353E9] disabled:opacity-40 text-white text-[10px] font-mono uppercase tracking-wider shrink-0"
+                className="ui-btn-primary w-9 h-9 p-0 shrink-0"
               >
-                RUN
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12h14M12 5l7 7-7 7" />
+                </svg>
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Docked enterprise console tab */}
+      {/* Floating Launcher Pill */}
       <button
         type="button"
         onClick={() => setIsOpen((v) => !v)}
-        className="pointer-events-auto h-8 px-3.5 bg-[#12171F] hover:bg-[#181F29] border border-[#384658] md:border-b-0 flex items-center gap-2 text-[11px] font-mono font-semibold tracking-[0.08em] text-[#E6EBF1] transition-colors"
+        className="pointer-events-auto h-10 px-4 rounded-full bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-strong)] shadow-lg flex items-center gap-2 text-[13px] font-medium text-[var(--text-primary)] transition-all"
       >
         <span
-          className={`w-1.5 h-1.5 ${
-            modeLabel === 'CLOUD AI' ? 'bg-[#24A148]' : 'bg-[#F1C21B]'
+          className={`w-2 h-2 rounded-full ${
+            modeLabel === 'Cloud AI' ? 'bg-[var(--success)]' : 'bg-[var(--warning)]'
           }`}
         />
-        <span>ATI COPILOT</span>
-        <span className="text-[9px] text-[#7E8B9B]">{isOpen ? '▾' : '▴'}</span>
+        <span>{isOpen ? 'Close Copilot' : 'Ask Copilot'}</span>
       </button>
     </div>
   );

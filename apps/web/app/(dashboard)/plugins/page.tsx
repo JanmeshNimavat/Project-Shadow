@@ -22,13 +22,9 @@ const CATEGORIES: ('All' | PluginCategory)[] = [
 ];
 
 function permBadge(perm: PluginDefinition['permission']) {
-  if (perm === 'LOCAL_ONLY') {
-    return 'bg-[#24A148]/15 text-[#42BE65] border-[#24A148]/40';
-  }
-  if (perm === 'NETWORK_READ') {
-    return 'bg-[#0F62FE]/15 text-[#4589FF] border-[#0F62FE]/40';
-  }
-  return 'bg-[#F1C21B]/15 text-[#F1C21B] border-[#F1C21B]/40';
+  if (perm === 'LOCAL_ONLY') return { cls: 'ui-badge ui-badge-success', label: 'Local only' };
+  if (perm === 'NETWORK_READ') return { cls: 'ui-badge ui-badge-info', label: 'Network read' };
+  return { cls: 'ui-badge ui-badge-warning', label: 'Prompt tool' };
 }
 
 export default function PluginsPage() {
@@ -49,7 +45,6 @@ export default function PluginsPage() {
   const [testRunning, setTestRunning] = useState(false);
   const [testResult, setTestResult] = useState<PluginExecutionResult | null>(null);
 
-  // Add Custom Plugin Modal
   const [showAddModal, setShowAddModal] = useState(false);
   const [pName, setPName] = useState('');
   const [pSlash, setPSlash] = useState('/custom');
@@ -146,7 +141,7 @@ export default function PluginsPage() {
     setPDesc('');
     setPUrl('');
     setPInstruction('');
-    toast.success(`Installed plugin "${pluginDef.name}" (${pluginDef.slashCommand}).`);
+    toast.success(`Installed "${pluginDef.name}" (${pluginDef.slashCommand}).`);
   };
 
   const handleExportManifest = () => {
@@ -164,7 +159,7 @@ export default function PluginsPage() {
     a.download = 'aegis-plugins.json';
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast.success('Exported custom plugin manifest.');
+    toast.success('Exported plugin manifest.');
   };
 
   const handleImportManifest = async (file: File) => {
@@ -187,21 +182,19 @@ export default function PluginsPage() {
   };
 
   return (
-    <div className="space-y-4 pb-8">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-3 border-b border-[#26303D]">
+    <div className="space-y-6 pb-8">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-          <h1 className="text-lg font-semibold tracking-tight text-white">
-            Plugins &amp; Tool Extensions Hub
-          </h1>
-          <p className="text-[11px] font-mono text-[#7E8B9B] mt-0.5 tabular">
-            {enabledPluginIds.length} ENABLED · {BUILTIN_PLUGINS.length} BUILT-IN · {customPlugins.length} CUSTOM · USE SLASH COMMANDS INSIDE ATI COPILOT
+          <h1 className="ui-page-title">Plugins &amp; Tools</h1>
+          <p className="ui-page-subtitle tabular">
+            {enabledPluginIds.length} enabled · {BUILTIN_PLUGINS.length} built-in · {customPlugins.length} custom. Invoke any enabled tool in Copilot with <span className="font-mono">/</span>.
           </p>
         </div>
         <div className="flex flex-wrap gap-2 no-print">
           <button
             type="button"
             onClick={() => importRef.current?.click()}
-            className="h-8 px-3 bg-[#12171F] hover:bg-[#181F29] border border-[#384658] text-[11px] font-mono uppercase text-[#D0D8E2]"
+            className="ui-btn-secondary"
           >
             Import JSON
           </button>
@@ -220,33 +213,36 @@ export default function PluginsPage() {
             <button
               type="button"
               onClick={handleExportManifest}
-              className="h-8 px-3 bg-[#12171F] hover:bg-[#181F29] border border-[#384658] text-[11px] font-mono uppercase text-[#D0D8E2]"
+              className="ui-btn-secondary"
             >
-              Export Manifest
+              Export manifest
             </button>
           )}
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className="h-8 px-3.5 bg-[#0F62FE] hover:bg-[#0353E9] text-white text-[11px] font-mono font-semibold uppercase"
+            className="ui-btn-primary"
           >
-            + Add Custom Plugin
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+            </svg>
+            Add custom plugin
           </button>
         </div>
       </div>
 
-      {/* Category & Search Bar */}
-      <div className="soc-panel p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div className="flex flex-wrap gap-1">
+      {/* Filters */}
+      <div className="ui-card p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-1.5">
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
               type="button"
               onClick={() => setCategory(cat)}
-              className={`px-2.5 py-1 text-[10px] font-mono uppercase border ${
+              className={`px-3 py-1.5 rounded-full text-[12px] font-medium border transition-colors ${
                 category === cat
-                  ? 'bg-[#0F62FE] border-[#0F62FE] text-white font-semibold'
-                  : 'bg-[#0B0F14] border-[#26303D] text-[#A8B3C2] hover:bg-[#181F29]'
+                  ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-fg)]'
+                  : 'bg-[var(--bg-input)] border-[var(--border-main)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
               }`}
             >
               {cat}
@@ -257,36 +253,30 @@ export default function PluginsPage() {
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search plugin or /command..."
-          className="w-full sm:w-56 h-8 bg-[#0B0F14] border border-[#26303D] px-3 text-xs font-mono text-white focus:outline-none focus:border-[#0F62FE]"
+          placeholder="Search plugins or /commands..."
+          className="ui-input w-full sm:w-56"
         />
       </div>
 
-      {/* Plugin Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+      {/* Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {filtered.map((plugin) => {
           const enabled = enabledPluginIds.includes(plugin.id);
+          const badge = permBadge(plugin.permission);
           return (
             <div
               key={plugin.id}
-              className={`soc-panel p-4 flex flex-col justify-between gap-3 ${
-                enabled ? 'border-l-2 border-l-[#0F62FE]' : 'opacity-75'
+              className={`ui-card p-5 flex flex-col justify-between gap-4 transition-opacity ${
+                enabled ? '' : 'opacity-65'
               }`}
             >
-              <div className="space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono text-[11px] font-bold text-[#08BDBA] bg-[#0B0F14] border border-[#26303D] px-1.5 py-0.5">
-                        {plugin.slashCommand}
-                      </span>
-                      <span className={`px-1.5 py-0.5 text-[9px] font-mono uppercase border ${permBadge(plugin.permission)}`}>
-                        {plugin.permission.replace('_', ' ')}
-                      </span>
-                    </div>
-                    <h2 className="text-sm font-semibold text-white mt-2">
-                      {plugin.name}
-                    </h2>
+              <div className="space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-mono text-[12px] font-medium text-[var(--accent-secondary)] bg-[var(--bg-input)] border border-[var(--border-subtle)] rounded-[var(--radius-active)] px-2 py-0.5">
+                      {plugin.slashCommand}
+                    </span>
+                    <span className={badge.cls}>{badge.label}</span>
                   </div>
 
                   <button
@@ -296,28 +286,27 @@ export default function PluginsPage() {
                     aria-label={`Toggle ${plugin.name}`}
                     onClick={() => {
                       togglePlugin(plugin.id);
-                      toast.info(
-                        `${plugin.name} ${enabled ? 'disabled' : 'enabled'}.`,
-                      );
+                      toast.info(`${plugin.name} ${enabled ? 'disabled' : 'enabled'}.`);
                     }}
-                    className={`h-6 px-2 text-[9px] font-mono uppercase font-semibold border shrink-0 ${
-                      enabled
-                        ? 'bg-[#24A148]/20 border-[#24A148]/60 text-[#42BE65]'
-                        : 'bg-[#0B0F14] border-[#384658] text-[#7E8B9B]'
-                    }`}
+                    className="ui-switch"
                   >
-                    {enabled ? 'ON' : 'OFF'}
+                    <span className="ui-switch-thumb" />
                   </button>
                 </div>
 
-                <p className="text-xs text-[#9AA6B5] leading-relaxed">
-                  {plugin.description}
-                </p>
+                <div>
+                  <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+                    {plugin.name}
+                  </h2>
+                  <p className="text-[13px] text-[var(--text-secondary)] mt-1 leading-relaxed">
+                    {plugin.description}
+                  </p>
+                </div>
               </div>
 
-              <div className="pt-2 border-t border-[#1C2430] flex items-center justify-between gap-2 text-[10px] font-mono">
-                <span className="text-[#6A788A]">
-                  {plugin.category.toUpperCase()} · v{plugin.version}
+              <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-[12px]">
+                <span className="text-[var(--text-muted)]">
+                  {plugin.category} · v{plugin.version}
                 </span>
                 <div className="flex gap-1.5">
                   {plugin.kind !== 'builtin' && (
@@ -327,17 +316,17 @@ export default function PluginsPage() {
                         removeCustomPlugin(plugin.id);
                         toast.success(`Removed ${plugin.name}.`);
                       }}
-                      className="px-2 py-1 border border-[#DA1E28]/40 text-[#FA4D56] hover:bg-[#DA1E28]/15"
+                      className="ui-btn-danger h-7 px-2.5 text-[11px]"
                     >
-                      REMOVE
+                      Remove
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={() => openSandbox(plugin)}
-                    className="px-2.5 py-1 bg-[#181F29] hover:bg-[#222B38] border border-[#384658] text-[#E6EBF1]"
+                    className="ui-btn-secondary h-7 px-2.5 text-[11px]"
                   >
-                    TEST RUN
+                    Test run
                   </button>
                 </div>
               </div>
@@ -346,56 +335,59 @@ export default function PluginsPage() {
         })}
       </div>
 
-      {/* Test Sandbox Modal */}
+      {/* Sandbox Modal */}
       {activeTestPlugin && (
         <div
-          className="fixed inset-0 z-[140] bg-black/75 flex items-center justify-center p-4 no-print"
+          className="fixed inset-0 z-[140] ui-overlay flex items-center justify-center p-4 no-print"
           onClick={() => setActiveTestPlugin(null)}
         >
           <div
-            className="w-full max-w-xl bg-[#0E131A] border border-[#384658] flex flex-col max-h-[88vh] overflow-hidden"
+            className="w-full max-w-xl ui-modal flex flex-col max-h-[88vh] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-3 bg-[#181F29] border-b border-[#26303D] flex items-center justify-between">
+            <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between">
               <div>
-                <span className="font-mono text-[10px] text-[#08BDBA]">
-                  {activeTestPlugin.slashCommand} · SANDBOX
+                <span className="font-mono text-[11px] text-[var(--accent-secondary)]">
+                  {activeTestPlugin.slashCommand} · Test sandbox
                 </span>
-                <h2 className="text-sm font-semibold text-white">
+                <h2 className="text-[15px] font-semibold text-[var(--text-primary)] mt-0.5">
                   {activeTestPlugin.name}
                 </h2>
               </div>
               <button
                 type="button"
+                aria-label="Close sandbox"
                 onClick={() => setActiveTestPlugin(null)}
-                className="text-xs font-mono text-[#7E8B9B] hover:text-white px-2 py-1 border border-[#384658]"
+                className="ui-close-btn"
               >
-                ESC
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
               </button>
             </div>
-            <form onSubmit={(e) => void handleRunTest(e)} className="p-4 space-y-3 overflow-y-auto">
+            <form onSubmit={(e) => void handleRunTest(e)} className="p-5 space-y-4 overflow-y-auto">
               <div>
-                <label className="soc-label block mb-1">Plugin Input</label>
+                <label className="ui-label block mb-1.5">Input</label>
                 <textarea
                   rows={3}
                   value={testInput}
                   onChange={(e) => setTestInput(e.target.value)}
-                  className="w-full bg-[#070A0E] border border-[#26303D] p-2.5 text-xs font-mono text-white resize-none"
+                  className="ui-textarea w-full font-mono text-[12px] resize-none"
                 />
               </div>
               <button
                 type="submit"
                 disabled={testRunning}
-                className="h-8 px-4 bg-[#0F62FE] hover:bg-[#0353E9] disabled:opacity-50 text-white text-[11px] font-mono font-semibold uppercase"
+                className="ui-btn-primary"
               >
-                {testRunning ? 'EXECUTING...' : `RUN ${activeTestPlugin.slashCommand}`}
+                {testRunning ? 'Running...' : `Run ${activeTestPlugin.slashCommand}`}
               </button>
               {testResult && (
                 <div
-                  className={`p-3 border font-mono text-xs whitespace-pre-wrap break-words ${
+                  className={`p-3.5 rounded-[var(--radius-active)] border font-mono text-[12px] whitespace-pre-wrap break-words ${
                     testResult.ok
-                      ? 'bg-[#0B0F14] border-[#24A148]/50 text-[#E6EBF1]'
-                      : 'bg-[#DA1E28]/10 border-[#DA1E28]/50 text-[#FA4D56]'
+                      ? 'bg-[var(--bg-input)] border-[var(--success-border)] text-[var(--text-primary)]'
+                      : 'bg-[var(--danger-soft)] border-[var(--danger-border)] text-[var(--danger-text)]'
                   }`}
                 >
                   {testResult.output}
@@ -409,144 +401,144 @@ export default function PluginsPage() {
       {/* Add Custom Plugin Modal */}
       {showAddModal && (
         <div
-          className="fixed inset-0 z-[140] bg-black/75 flex items-center justify-center p-4 no-print"
+          className="fixed inset-0 z-[140] ui-overlay flex items-center justify-center p-4 no-print"
           onClick={() => setShowAddModal(false)}
         >
           <form
             onSubmit={handleCreateCustom}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg bg-[#0E131A] border border-[#384658] flex flex-col max-h-[90vh] overflow-hidden"
+            className="w-full max-w-lg ui-modal flex flex-col max-h-[90vh] overflow-hidden"
           >
-            <div className="px-4 py-3 bg-[#181F29] border-b border-[#26303D] flex items-center justify-between">
-              <h2 className="text-xs font-mono font-semibold uppercase tracking-[0.08em] text-white">
-                Register Custom Plugin / Connector
+            <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between">
+              <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+                Add custom plugin
               </h2>
               <button
                 type="button"
+                aria-label="Close modal"
                 onClick={() => setShowAddModal(false)}
-                className="text-xs font-mono text-[#7E8B9B] hover:text-white"
+                className="ui-close-btn"
               >
-                ESC
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
               </button>
             </div>
-            <div className="p-4 space-y-3 overflow-y-auto">
-              <div className="grid grid-cols-2 gap-2">
+            <div className="p-5 space-y-4 overflow-y-auto">
+              <div className="grid grid-cols-2 p-1 rounded-[var(--radius-active)] bg-[var(--bg-input)] border border-[var(--border-main)] gap-1">
                 <button
                   type="button"
                   onClick={() => setPKind('prompt')}
-                  className={`h-8 text-[11px] font-mono uppercase border ${
+                  className={`h-8 rounded-[calc(var(--radius-active)-2px)] text-[12px] font-medium ${
                     pKind === 'prompt'
-                      ? 'bg-[#0F62FE] border-[#0F62FE] text-white font-semibold'
-                      : 'bg-[#0B0F14] border-[#26303D] text-[#A8B3C2]'
+                      ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-sm'
+                      : 'text-[var(--text-muted)]'
                   }`}
                 >
-                  Prompt Playbook
+                  Prompt playbook
                 </button>
                 <button
                   type="button"
                   onClick={() => setPKind('webhook')}
-                  className={`h-8 text-[11px] font-mono uppercase border ${
+                  className={`h-8 rounded-[calc(var(--radius-active)-2px)] text-[12px] font-medium ${
                     pKind === 'webhook'
-                      ? 'bg-[#0F62FE] border-[#0F62FE] text-white font-semibold'
-                      : 'bg-[#0B0F14] border-[#26303D] text-[#A8B3C2]'
+                      ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-sm'
+                      : 'text-[var(--text-muted)]'
                   }`}
                 >
-                  HTTPS Webhook Action
+                  HTTPS webhook
                 </button>
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-3">
                 <div className="col-span-2">
-                  <label className="soc-label block mb-1">Plugin Name *</label>
+                  <label className="ui-label block mb-1.5">Name</label>
                   <input
                     required
                     type="text"
                     value={pName}
                     onChange={(e) => setPName(e.target.value)}
                     placeholder="e.g., Ransomware Playbook"
-                    className="w-full h-8 bg-[#0B0F14] border border-[#26303D] px-2.5 text-xs text-white"
+                    className="ui-input w-full"
                   />
                 </div>
                 <div>
-                  <label className="soc-label block mb-1">Command *</label>
+                  <label className="ui-label block mb-1.5">Command</label>
                   <input
                     required
                     type="text"
                     value={pSlash}
                     onChange={(e) => setPSlash(e.target.value)}
                     placeholder="/playbook"
-                    className="w-full h-8 bg-[#0B0F14] border border-[#26303D] px-2.5 text-xs font-mono text-[#08BDBA]"
+                    className="ui-input w-full font-mono text-[var(--accent-secondary)]"
                   />
                 </div>
               </div>
               <div>
-                <label className="soc-label block mb-1">Description *</label>
+                <label className="ui-label block mb-1.5">Description</label>
                 <input
                   required
                   type="text"
                   value={pDesc}
                   onChange={(e) => setPDesc(e.target.value)}
-                  placeholder="Short description of what this tool does"
-                  className="w-full h-8 bg-[#0B0F14] border border-[#26303D] px-2.5 text-xs text-white"
+                  placeholder="Short summary of what this tool does"
+                  className="ui-input w-full"
                 />
               </div>
 
               {pKind === 'prompt' ? (
                 <div>
-                  <label className="soc-label block mb-1">Playbook / System Instruction *</label>
+                  <label className="ui-label block mb-1.5">Playbook instruction</label>
                   <textarea
                     required
                     rows={4}
                     value={pInstruction}
                     onChange={(e) => setPInstruction(e.target.value)}
                     placeholder="e.g., Respond using a 5-step containment checklist covering isolation, memory capture, IOC blocking, credential rotation, and reporting."
-                    className="w-full bg-[#070A0E] border border-[#26303D] p-2.5 text-xs font-mono text-white resize-none"
+                    className="ui-textarea w-full resize-none"
                   />
                 </div>
               ) : (
-                <div className="space-y-2">
-                  <div className="grid grid-cols-4 gap-2">
+                <div className="space-y-2.5">
+                  <div className="grid grid-cols-4 gap-2.5">
                     <div className="col-span-3">
-                      <label className="soc-label block mb-1">Public HTTPS Endpoint *</label>
+                      <label className="ui-label block mb-1.5">Public HTTPS URL</label>
                       <input
                         required
                         type="url"
                         value={pUrl}
                         onChange={(e) => setPUrl(e.target.value)}
                         placeholder="https://api.example.com/enrich"
-                        className="w-full h-8 bg-[#0B0F14] border border-[#26303D] px-2.5 text-xs font-mono text-white"
+                        className="ui-input w-full font-mono text-[12px]"
                       />
                     </div>
                     <div>
-                      <label className="soc-label block mb-1">Method</label>
+                      <label className="ui-label block mb-1.5">Method</label>
                       <select
                         value={pMethod}
                         onChange={(e) => setPMethod(e.target.value as 'GET' | 'POST')}
-                        className="w-full h-8 bg-[#0B0F14] border border-[#26303D] px-2 text-xs font-mono text-white"
+                        className="ui-select w-full"
                       >
                         <option value="POST">POST</option>
                         <option value="GET">GET</option>
                       </select>
                     </div>
                   </div>
-                  <p className="text-[10px] font-mono text-[#F1C21B]">
-                    Security: Webhook execution requires sign-in, enforces HTTPS port 443, and blocks private/metadata IPs.
+                  <p className="text-[12px] text-[var(--warning-text)]">
+                    Requires sign-in, enforces HTTPS on port 443, and blocks private or metadata IP addresses.
                   </p>
                 </div>
               )}
             </div>
-            <div className="px-4 py-3 bg-[#12171F] border-t border-[#26303D] flex justify-end gap-2">
+            <div className="px-5 py-3.5 bg-[var(--bg-sidebar)] border-t border-[var(--border-subtle)] flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowAddModal(false)}
-                className="h-8 px-3 bg-[#181F29] border border-[#384658] text-[11px] font-mono uppercase text-[#D0D8E2]"
+                className="ui-btn-secondary"
               >
                 Cancel
               </button>
-              <button
-                type="submit"
-                className="h-8 px-4 bg-[#0F62FE] text-white text-[11px] font-mono font-semibold uppercase"
-              >
-                Install Plugin
+              <button type="submit" className="ui-btn-primary">
+                Install plugin
               </button>
             </div>
           </form>

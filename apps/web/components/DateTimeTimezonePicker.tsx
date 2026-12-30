@@ -165,47 +165,47 @@ export function DateTimeTimezonePicker({
 
   return (
     <div className="space-y-3">
-      {/* Live Dual Preview (Selected TZ + UTC forensic equivalent) */}
-      <div className="p-2.5 bg-[#070A0E] border border-[#26303D] border-l-2 border-l-[#0F62FE] flex flex-col sm:flex-row sm:items-center justify-between gap-1 font-mono">
+      {/* Live Dual Preview (Selected TZ + UTC equivalent) */}
+      <div className="p-3.5 rounded-[var(--radius-active)] bg-[var(--bg-input)] border border-[var(--border-main)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <div className="text-[9px] uppercase tracking-[0.08em] text-[#7E8B9B]">
+          <div className="text-[11px] font-medium text-[var(--text-muted)]">
             Selected ({getTzShortLabel(safeDate, effectiveTz)} · {getUtcOffsetLabel(safeDate, effectiveTz)})
           </div>
-          <div className="text-sm font-semibold text-white tabular">
+          <div className="text-[14px] font-semibold font-mono text-[var(--text-primary)] tabular mt-0.5">
             {formatDateFromParts(parts, dateFormat)}{' '}
             {formatTimeFromParts(parts, hour12, true)}
           </div>
         </div>
         <div className="sm:text-right">
-          <div className="text-[9px] uppercase tracking-[0.08em] text-[#7E8B9B]">
-            UTC Equivalent
+          <div className="text-[11px] font-medium text-[var(--text-muted)]">
+            UTC equivalent
           </div>
-          <div className="text-[11px] text-[#08BDBA] tabular">
+          <div className="text-[12px] font-mono text-[var(--accent-secondary)] tabular mt-0.5">
             {safeDate.toISOString().replace('T', ' ').slice(0, 19)} UTC
           </div>
         </div>
       </div>
 
       {/* Mode Tabs */}
-      <div className="grid grid-cols-2 border border-[#26303D] bg-[#0B0F14]">
+      <div className="grid grid-cols-2 p-1 rounded-[var(--radius-active)] bg-[var(--bg-input)] border border-[var(--border-main)] gap-1">
         <button
           type="button"
           onClick={() => setActiveSubTab('datetime')}
-          className={`h-8 text-[11px] font-mono uppercase tracking-[0.06em] transition-colors ${
+          className={`h-8 rounded-[calc(var(--radius-active)-2px)] text-[12px] font-medium transition-colors ${
             activeSubTab === 'datetime'
-              ? 'bg-[#0F62FE] text-white font-semibold'
-              : 'text-[#9AA6B5] hover:bg-[#181F29] hover:text-white'
+              ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-sm'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
           }`}
         >
-          Date &amp; Time
+          Date &amp; time
         </button>
         <button
           type="button"
           onClick={() => setActiveSubTab('timezone')}
-          className={`h-8 text-[11px] font-mono uppercase tracking-[0.06em] border-l border-[#26303D] transition-colors ${
+          className={`h-8 rounded-[calc(var(--radius-active)-2px)] text-[12px] font-medium transition-colors ${
             activeSubTab === 'timezone'
-              ? 'bg-[#0F62FE] text-white font-semibold'
-              : 'text-[#9AA6B5] hover:bg-[#181F29] hover:text-white'
+              ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-sm'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
           }`}
         >
           Timezone ({getUtcOffsetLabel(safeDate, effectiveTz)})
@@ -310,15 +310,15 @@ export function DateTimeTimezonePicker({
               })}
             </div>
 
-            <div className="mt-2 pt-2 border-t border-[#1C2430] flex items-center justify-between gap-2">
+            <div className="mt-2 pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={handleSetNow}
-                className="h-7 px-2.5 bg-[#12171F] hover:bg-[#181F29] border border-[#384658] text-[10px] font-mono uppercase text-[#08BDBA]"
+                className="ui-btn-secondary h-7 px-2.5 text-[11px]"
               >
-                Jump to Now
+                Jump to now
               </button>
-              <span className="text-[10px] font-mono text-[#7E8B9B] tabular">
+              <span className="text-[11px] font-mono text-[var(--text-muted)] tabular">
                 {formatDateFromParts(parts, dateFormat)}
               </span>
             </div>
@@ -328,10 +328,10 @@ export function DateTimeTimezonePicker({
           <div
             className={`${
               compact ? '' : 'md:col-span-5'
-            } bg-[#0B0F14] border border-[#26303D] p-2.5 flex flex-col justify-between gap-3`}
+            } rounded-[var(--radius-active)] bg-[var(--bg-input)] border border-[var(--border-main)] p-3 flex flex-col justify-between gap-3`}
           >
             <div>
-              <div className="soc-label mb-2">Time Selector (HH : MM : SS)</div>
+              <div className="ui-label mb-2">Time (HH : MM : SS)</div>
               <div className={`grid gap-1.5 ${hour12 ? 'grid-cols-4' : 'grid-cols-3'}`}>
                 {/* Hour */}
                 <div className="flex flex-col items-center gap-1">

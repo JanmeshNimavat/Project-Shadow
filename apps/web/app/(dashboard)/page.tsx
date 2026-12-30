@@ -37,12 +37,10 @@ export default function Dashboard() {
   const metrics = useMemo(() => {
     const refMs = now ? now.getTime() : Date.now();
     const dayMs = 24 * 60 * 60 * 1000;
-    const last24h = visibleThreats.filter(
-      (t) => {
-        const diff = refMs - new Date(t.timestamp).getTime();
-        return diff >= 0 && diff <= dayMs;
-      },
-    ).length;
+    const last24h = visibleThreats.filter((t) => {
+      const diff = refMs - new Date(t.timestamp).getTime();
+      return diff >= 0 && diff <= dayMs;
+    }).length;
     const prev24h = visibleThreats.filter((t) => {
       const age = refMs - new Date(t.timestamp).getTime();
       return age > dayMs && age <= dayMs * 2;
@@ -139,257 +137,275 @@ export default function Dashboard() {
       .slice(0, 5);
   }, [visibleThreats]);
 
-  const severityTag = (classification: string) => {
-    if (classification === 'Malicious') {
-      return 'bg-[#DA1E28]/15 text-[#FA4D56] border-[#DA1E28]/50';
-    }
-    if (classification === 'Suspicious') {
-      return 'bg-[#FF832B]/15 text-[#FF9D57] border-[#FF832B]/50';
-    }
-    return 'bg-[#24A148]/15 text-[#42BE65] border-[#24A148]/50';
+  const severityBadge = (classification: string) => {
+    if (classification === 'Malicious') return 'ui-badge ui-badge-danger';
+    if (classification === 'Suspicious') return 'ui-badge ui-badge-warning';
+    return 'ui-badge ui-badge-success';
+  };
+
+  const severityDot = (classification: string) => {
+    if (classification === 'Malicious') return 'bg-[var(--danger)]';
+    if (classification === 'Suspicious') return 'bg-[var(--warning)]';
+    return 'bg-[var(--success)]';
   };
 
   const handleSimulate = async () => {
     await simulateAttack();
-    toast.success('Ingested 3 simulated case events (tagged SIM).');
+    toast.success('Added 3 sample cases (tagged SIM).');
   };
 
   const pct = (value: number) =>
     metrics.total > 0 ? Math.round((value / metrics.total) * 100) : 0;
 
   return (
-    <div className="space-y-4 pb-8">
-      {/* Operational Header Toolbar */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-3 border-b border-[#26303D]">
+    <div className="space-y-6 pb-8">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-          <h1 className="text-lg font-semibold tracking-tight text-white">
-            Security Operations Command Overview
-          </h1>
-          <p className="text-[11px] font-mono text-[#7E8B9B] mt-0.5">
-            WINDOW: LAST 7 DAYS · INDEXED INDICATORS: {metrics.uniqueIocs} · FILTER:{' '}
-            {preferences.hideSimulated ? 'LIVE ONLY' : 'ALL SOURCES'}
+          <h1 className="ui-page-title">Command Overview</h1>
+          <p className="ui-page-subtitle">
+            Monitor recent cases, severity trends, and extracted indicators over the last 7 days
+            {preferences.hideSimulated ? ' (live events only).' : '.'}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2 no-print">
-          <Link
-            href="/analyzer"
-            className="h-8 px-3.5 bg-[#0F62FE] hover:bg-[#0353E9] text-white text-[11px] font-mono uppercase tracking-[0.06em] font-semibold rounded-[2px] flex items-center gap-1.5 transition-colors"
-          >
-            + Analyze Artifact
-          </Link>
+        <div className="flex items-center gap-2 no-print">
           <button
             type="button"
             onClick={() => void handleSimulate()}
-            className="h-8 px-3.5 bg-[#12171F] hover:bg-[#181F29] text-[#D0D8E2] border border-[#384658] text-[11px] font-mono uppercase tracking-[0.06em] rounded-[2px] transition-colors"
+            className="ui-btn-secondary"
           >
-            Run Simulation
+            Load sample data
           </button>
+          <Link href="/analyzer" className="ui-btn-primary">
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+            </svg>
+            Analyze artifact
+          </Link>
         </div>
       </div>
 
-      {/* Flush Hairline KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 bg-[#12171F] border border-[#26303D] divide-x divide-y lg:divide-y-0 divide-[#26303D]">
-        <div className="p-4 border-l-2 border-l-[#0F62FE]">
-          <div className="soc-label">Total Indexed Events</div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="text-2xl md:text-3xl font-semibold text-white font-mono tabular">
+      {/* KPI Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="ui-card p-5">
+          <div className="flex items-center justify-between">
+            <span className="ui-label">Total cases</span>
+            <span className="w-2 h-2 rounded-full bg-[var(--accent)]" />
+          </div>
+          <div className="mt-3 flex items-baseline gap-2.5">
+            <span className="text-[28px] font-semibold tracking-tight text-[var(--text-primary)] tabular leading-none">
               {metrics.total}
             </span>
-            <span className="text-[10px] font-mono text-[#7E8B9B] tabular">
-              24H: {metrics.last24h}
+            <span className="text-[12px] text-[var(--text-muted)] tabular">
+              {metrics.last24h} in 24h
             </span>
           </div>
-          <div className="mt-1.5 text-[10px] font-mono text-[#7E8B9B]">
+          <p className="mt-2.5 text-[12px] text-[var(--text-muted)]">
             {metrics.deltaPct !== null
-              ? `${metrics.deltaPct >= 0 ? '+' : ''}${metrics.deltaPct}% vs prior 24h`
-              : 'No prior 24h baseline'}
-          </div>
+              ? `${metrics.deltaPct >= 0 ? '+' : ''}${metrics.deltaPct}% vs previous 24h`
+              : 'No prior 24h baseline yet'}
+          </p>
         </div>
 
-        <Link href="/cases?severity=Malicious" className="p-4 border-l-2 border-l-[#DA1E28] hover:bg-[#181F29] transition-colors block">
-          <div className="soc-label">Critical / Malicious</div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="text-2xl md:text-3xl font-semibold text-[#FA4D56] font-mono tabular">
+        <Link
+          href="/cases?severity=Malicious"
+          className="ui-card p-5 hover:border-[var(--border-strong)] transition-colors block"
+        >
+          <div className="flex items-center justify-between">
+            <span className="ui-label">Malicious</span>
+            <span className="w-2 h-2 rounded-full bg-[var(--danger)]" />
+          </div>
+          <div className="mt-3 flex items-baseline gap-2.5">
+            <span className="text-[28px] font-semibold tracking-tight text-[var(--text-primary)] tabular leading-none">
               {metrics.malicious}
             </span>
-            <span className="text-[10px] font-mono text-[#FA4D56] tabular">
+            <span className="text-[12px] text-[var(--danger-text)] tabular font-medium">
               {pct(metrics.malicious)}%
             </span>
           </div>
-          <div className="mt-2 h-1 bg-[#1C2430]">
+          <div className="mt-3 h-1.5 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
             <div
-              className="h-full bg-[#DA1E28]"
+              className="h-full rounded-full bg-[var(--danger)] transition-all"
               style={{ width: `${pct(metrics.malicious)}%` }}
             />
           </div>
         </Link>
 
-        <div className="p-4 border-l-2 border-l-[#08BDBA]">
-          <div className="soc-label">Mean Confidence Score</div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="text-2xl md:text-3xl font-semibold text-white font-mono tabular">
+        <div className="ui-card p-5">
+          <div className="flex items-center justify-between">
+            <span className="ui-label">Average confidence</span>
+            <span className="w-2 h-2 rounded-full bg-[var(--accent-secondary)]" />
+          </div>
+          <div className="mt-3 flex items-baseline gap-2.5">
+            <span className="text-[28px] font-semibold tracking-tight text-[var(--text-primary)] tabular leading-none">
               {metrics.avgConfidence}%
             </span>
-            <span className="text-[10px] font-mono text-[#08BDBA]">
+            <span className="text-[12px] text-[var(--text-muted)] tabular">
               {metrics.uniqueIocs} IOCs
             </span>
           </div>
-          <div className="mt-2 h-1 bg-[#1C2430]">
+          <div className="mt-3 h-1.5 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
             <div
-              className="h-full bg-[#08BDBA]"
+              className="h-full rounded-full bg-[var(--accent-secondary)] transition-all"
               style={{ width: `${metrics.avgConfidence}%` }}
             />
           </div>
         </div>
 
-        <Link href="/cases?status=Open" className="p-4 border-l-2 border-l-[#FF832B] hover:bg-[#181F29] transition-colors block">
-          <div className="soc-label">Active Cases</div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="text-2xl md:text-3xl font-semibold text-white font-mono tabular">
+        <Link
+          href="/cases?status=Open"
+          className="ui-card p-5 hover:border-[var(--border-strong)] transition-colors block"
+        >
+          <div className="flex items-center justify-between">
+            <span className="ui-label">Open &amp; investigating</span>
+            <span className="w-2 h-2 rounded-full bg-[var(--warning)]" />
+          </div>
+          <div className="mt-3 flex items-baseline gap-2.5">
+            <span className="text-[28px] font-semibold tracking-tight text-[var(--text-primary)] tabular leading-none">
               {metrics.activeCases}
             </span>
-            <span className="text-[10px] font-mono text-[#FF9D57]">
-              OPEN / INV
+            <span className="text-[12px] text-[var(--text-muted)] tabular">
+              {pct(metrics.activeCases)}% active
             </span>
           </div>
-          <div className="mt-2 h-1 bg-[#1C2430]">
+          <div className="mt-3 h-1.5 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
             <div
-              className="h-full bg-[#FF832B]"
+              className="h-full rounded-full bg-[var(--warning)] transition-all"
               style={{ width: `${pct(metrics.activeCases)}%` }}
             />
           </div>
         </Link>
       </div>
 
-      {/* Analytics Row */}
+      {/* Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Stacked Ingestion Timeline */}
-        <section className="lg:col-span-8 soc-panel flex flex-col">
-          <div className="h-9 px-4 border-b border-[#26303D] bg-[#181F29] flex items-center justify-between">
-            <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-[#E6EBF1]">
-              Event Ingestion Timeline (7D Stacked by Severity)
-            </h2>
-            <div className="hidden sm:flex items-center gap-3 text-[10px] font-mono text-[#7E8B9B]">
+        <section className="lg:col-span-8 ui-card flex flex-col">
+          <div className="ui-card-header">
+            <div>
+              <h2 className="ui-card-title">Case volume (last 7 days)</h2>
+            </div>
+            <div className="hidden sm:flex items-center gap-4 text-[12px] text-[var(--text-muted)]">
               <span className="flex items-center gap-1.5">
-                <span className="w-2 h-2 bg-[#DA1E28]" /> MAL
+                <span className="w-2 h-2 rounded-full bg-[#EF4444]" /> Malicious
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="w-2 h-2 bg-[#FF832B]" /> SUS
+                <span className="w-2 h-2 rounded-full bg-[#F59E0B]" /> Suspicious
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="w-2 h-2 bg-[#24A148]" /> BEN
+                <span className="w-2 h-2 rounded-full bg-[#22C55E]" /> Benign
               </span>
             </div>
           </div>
-          <div className="p-4 h-64">
+          <div className="p-5 h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={trendData} barCategoryGap="28%">
-                <CartesianGrid strokeDasharray="2 2" stroke="var(--border-subtle)" vertical={false} />
+              <BarChart data={trendData} barCategoryGap="32%">
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="var(--border-subtle)"
+                  vertical={false}
+                />
                 <XAxis
                   dataKey="day"
                   stroke="var(--text-muted)"
-                  fontSize={10}
+                  fontSize={11}
                   tickLine={false}
-                  axisLine={{ stroke: 'var(--border-main)' }}
-                  style={{ fontFamily: 'monospace' }}
+                  axisLine={{ stroke: 'var(--border-subtle)' }}
                 />
                 <YAxis
                   allowDecimals={false}
                   stroke="var(--text-muted)"
-                  fontSize={10}
+                  fontSize={11}
                   tickLine={false}
                   axisLine={false}
-                  style={{ fontFamily: 'monospace' }}
                 />
                 <Tooltip
                   cursor={{ fill: 'var(--accent-soft)' }}
                   contentStyle={{
-                    backgroundColor: 'var(--bg-sidebar)',
+                    backgroundColor: 'var(--bg-elevated)',
                     borderColor: 'var(--border-strong)',
                     borderRadius: 'var(--radius-active)',
                     color: 'var(--text-primary)',
-                    fontSize: '11px',
-                    fontFamily: 'monospace',
+                    fontSize: '12px',
+                    boxShadow: 'var(--shadow-overlay)',
                   }}
                 />
-                <Bar dataKey="malicious" stackId="a" fill="#DA1E28" name="Malicious" />
-                <Bar dataKey="suspicious" stackId="a" fill="#FF832B" name="Suspicious" />
-                <Bar dataKey="benign" stackId="a" fill="#24A148" name="Benign" />
+                <Bar dataKey="malicious" stackId="a" fill="#EF4444" name="Malicious" radius={[0, 0, 0, 0]} />
+                <Bar dataKey="suspicious" stackId="a" fill="#F59E0B" name="Suspicious" radius={[0, 0, 0, 0]} />
+                <Bar dataKey="benign" stackId="a" fill="#22C55E" name="Benign" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </section>
 
-        {/* Severity Distribution Matrix */}
-        <section className="lg:col-span-4 soc-panel flex flex-col">
-          <div className="h-9 px-4 border-b border-[#26303D] bg-[#181F29] flex items-center justify-between">
-            <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-[#E6EBF1]">
-              Severity Distribution
-            </h2>
-            <span className="text-[10px] font-mono text-[#7E8B9B] tabular">
-              N={metrics.total}
+        <section className="lg:col-span-4 ui-card flex flex-col">
+          <div className="ui-card-header">
+            <h2 className="ui-card-title">Severity breakdown</h2>
+            <span className="text-[12px] text-[var(--text-muted)] tabular">
+              {metrics.total} total
             </span>
           </div>
-          <div className="p-4 flex-1 flex flex-col justify-between gap-4">
+          <div className="p-5 flex-1 flex flex-col justify-between gap-5">
             {metrics.total === 0 ? (
               <div className="flex-1 flex flex-col items-center justify-center text-center gap-2 py-8">
-                <p className="text-xs font-mono text-[#7E8B9B]">NO TELEMETRY RECORDED</p>
-                <Link
-                  href="/analyzer"
-                  className="text-[11px] font-mono text-[#4589FF] hover:underline"
-                >
-                  &gt; Launch Artifact Analyzer
-                </Link>
+                <div className="w-10 h-10 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-[var(--text-muted)] mb-1">
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                  </svg>
+                </div>
+                <p className="text-[13px] font-medium text-[var(--text-primary)]">
+                  No severity data yet
+                </p>
+                <p className="text-[12px] text-[var(--text-muted)]">
+                  Analyze an artifact or load sample data to populate charts.
+                </p>
               </div>
             ) : (
               <>
-                {/* Segmented bar */}
-                <div>
-                  <div className="h-4 w-full flex bg-[#0B0F14] border border-[#26303D] overflow-hidden">
-                    {metrics.malicious > 0 && (
-                      <div
-                        className="h-full bg-[#DA1E28]"
-                        style={{ width: `${(metrics.malicious / metrics.total) * 100}%` }}
-                      />
-                    )}
-                    {metrics.suspicious > 0 && (
-                      <div
-                        className="h-full bg-[#FF832B]"
-                        style={{ width: `${(metrics.suspicious / metrics.total) * 100}%` }}
-                      />
-                    )}
-                    {metrics.benign > 0 && (
-                      <div
-                        className="h-full bg-[#24A148]"
-                        style={{ width: `${(metrics.benign / metrics.total) * 100}%` }}
-                      />
-                    )}
-                  </div>
+                <div className="h-2.5 w-full rounded-full flex bg-[var(--bg-elevated)] overflow-hidden">
+                  {metrics.malicious > 0 && (
+                    <div
+                      className="h-full bg-[#EF4444]"
+                      style={{ width: `${(metrics.malicious / metrics.total) * 100}%` }}
+                    />
+                  )}
+                  {metrics.suspicious > 0 && (
+                    <div
+                      className="h-full bg-[#F59E0B]"
+                      style={{ width: `${(metrics.suspicious / metrics.total) * 100}%` }}
+                    />
+                  )}
+                  {metrics.benign > 0 && (
+                    <div
+                      className="h-full bg-[#22C55E]"
+                      style={{ width: `${(metrics.benign / metrics.total) * 100}%` }}
+                    />
+                  )}
                 </div>
 
-                {/* Breakdown rows */}
-                <div className="divide-y divide-[#1C2430] border-t border-b border-[#1C2430] text-xs font-mono">
+                <div className="space-y-3 text-[13px]">
                   {[
-                    { label: 'CRITICAL / MALICIOUS', count: metrics.malicious, color: 'bg-[#DA1E28]', text: 'text-[#FA4D56]' },
-                    { label: 'HIGH / SUSPICIOUS', count: metrics.suspicious, color: 'bg-[#FF832B]', text: 'text-[#FF9D57]' },
-                    { label: 'LOW / BENIGN', count: metrics.benign, color: 'bg-[#24A148]', text: 'text-[#42BE65]' },
+                    { label: 'Malicious', count: metrics.malicious, dot: 'bg-[#EF4444]' },
+                    { label: 'Suspicious', count: metrics.suspicious, dot: 'bg-[#F59E0B]' },
+                    { label: 'Benign', count: metrics.benign, dot: 'bg-[#22C55E]' },
                   ].map((row) => (
-                    <div key={row.label} className="py-2.5 flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-2 text-[10px] text-[#C2CCD8]">
-                        <span className={`w-2 h-2 ${row.color}`} />
+                    <div key={row.label} className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 text-[var(--text-body)]">
+                        <span className={`w-2 h-2 rounded-full ${row.dot}`} />
                         {row.label}
                       </span>
-                      <span className={`tabular font-semibold ${row.text}`}>
+                      <span className="tabular font-medium text-[var(--text-primary)]">
                         {row.count}{' '}
-                        <span className="text-[#7E8B9B] font-normal">({pct(row.count)}%)</span>
+                        <span className="text-[var(--text-muted)] font-normal">
+                          ({pct(row.count)}%)
+                        </span>
                       </span>
                     </div>
                   ))}
                 </div>
 
-                <div className="text-[10px] font-mono text-[#7E8B9B] flex justify-between">
-                  <span>CLOSED / CONTAINED</span>
-                  <span className="text-[#E6EBF1] tabular">
+                <div className="pt-4 border-t border-[var(--border-subtle)] text-[12px] text-[var(--text-muted)] flex justify-between">
+                  <span>Contained or closed</span>
+                  <span className="text-[var(--text-primary)] font-medium tabular">
                     {metrics.total - metrics.activeCases} / {metrics.total}
                   </span>
                 </div>
@@ -399,76 +415,89 @@ export default function Dashboard() {
         </section>
       </div>
 
-      {/* Lower Operational Row: Case Docket + Live IOC/MITRE Panel */}
+      {/* Lower Row */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Recent Docket Table */}
-        <section className="lg:col-span-8 soc-panel flex flex-col overflow-hidden">
-          <div className="h-9 px-4 border-b border-[#26303D] bg-[#181F29] flex items-center justify-between">
-            <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-[#E6EBF1]">
-              Recent Docket Activity
-            </h2>
+        <section className="lg:col-span-8 ui-card overflow-hidden flex flex-col">
+          <div className="ui-card-header">
+            <h2 className="ui-card-title">Recent docket activity</h2>
             <Link
               href="/cases"
-              className="text-[10px] font-mono uppercase tracking-[0.06em] text-[#4589FF] hover:text-white no-print"
+              className="text-[12px] font-medium text-[var(--accent-text)] hover:underline no-print"
             >
-              Open Full Docket →
+              View all →
             </Link>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="ui-table">
               <thead>
-                <tr className="bg-[#0E131A] border-b border-[#26303D] text-[10px] font-mono uppercase tracking-[0.08em] text-[#7E8B9B]">
-                  <th className="px-3 py-2 font-semibold">Case ID</th>
-                  <th className="px-3 py-2 font-semibold">Severity</th>
-                  <th className="px-3 py-2 font-semibold">Threat Vector</th>
-                  <th className="px-3 py-2 font-semibold">Status</th>
-                  <th className="px-3 py-2 font-semibold">Timestamp ({activeTzLabel})</th>
-                  <th className="px-3 py-2 font-semibold text-right no-print">Action</th>
+                <tr>
+                  <th>Case ID</th>
+                  <th>Severity</th>
+                  <th>Summary</th>
+                  <th>Status</th>
+                  <th>Timestamp ({activeTzLabel})</th>
+                  <th className="text-right no-print">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1C2430] text-xs">
+              <tbody>
                 {visibleThreats.slice(0, 8).map((threat) => (
-                  <tr key={threat.id} className="hover:bg-[#181F29] transition-colors">
-                    <td className="px-3 py-2 whitespace-nowrap font-mono text-[#E6EBF1]">
+                  <tr key={threat.id}>
+                    <td className="whitespace-nowrap font-mono text-[12px] text-[var(--text-primary)]">
                       <span className="inline-flex items-center gap-1.5">
                         {threat.id}
                         {threat.analysisSource === 'simulation' && (
-                          <span className="px-1 py-0.2 text-[9px] font-mono bg-[#222B38] text-[#A8B3C2] border border-[#384658]">
-                            SIM
+                          <span className="px-1.5 py-0.5 text-[10px] font-sans font-medium rounded-full bg-[var(--bg-hover)] text-[var(--text-secondary)]">
+                            Sample
                           </span>
                         )}
                       </span>
                     </td>
-                    <td className="px-3 py-2 whitespace-nowrap">
-                      <span
-                        className={`inline-block px-1.5 py-0.5 text-[10px] font-mono uppercase font-semibold border rounded-[2px] ${severityTag(threat.classification)}`}
-                      >
+                    <td className="whitespace-nowrap">
+                      <span className={severityBadge(threat.classification)}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${severityDot(threat.classification)}`} />
                         {threat.classification}
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-[#D0D8E2] max-w-[200px] truncate">
+                    <td className="max-w-[210px] truncate text-[var(--text-primary)]">
                       {threat.threatType}
                     </td>
-                    <td className="px-3 py-2 whitespace-nowrap font-mono text-[11px] text-[#A8B3C2]">
-                      {threat.status.toUpperCase()}
+                    <td className="whitespace-nowrap text-[12px] text-[var(--text-secondary)]">
+                      {threat.status}
                     </td>
-                    <td className="px-3 py-2 whitespace-nowrap font-mono text-[11px] text-[#7E8B9B] tabular">
+                    <td className="whitespace-nowrap font-mono text-[12px] text-[var(--text-muted)] tabular">
                       {formatDateTime(threat.timestamp, clockSettings)}
                     </td>
-                    <td className="px-3 py-2 whitespace-nowrap text-right no-print">
+                    <td className="whitespace-nowrap text-right no-print">
                       <Link
                         href={`/cases?id=${encodeURIComponent(threat.id)}`}
-                        className="text-[11px] font-mono text-[#4589FF] hover:text-white uppercase"
+                        className="text-[12px] font-medium text-[var(--accent-text)] hover:underline"
                       >
-                        Open
+                        Inspect
                       </Link>
                     </td>
                   </tr>
                 ))}
                 {visibleThreats.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-4 py-10 text-center font-mono text-xs text-[#7E8B9B]">
-                      QUEUE EMPTY — INGEST AN ARTIFACT OR RUN SIMULATION
+                    <td colSpan={6} className="py-12 text-center">
+                      <p className="text-[13px] font-medium text-[var(--text-primary)]">
+                        No cases in the docket yet
+                      </p>
+                      <p className="text-[12px] text-[var(--text-muted)] mt-1 mb-4">
+                        Start by analyzing a suspicious URL, log, or file, or load 3 sample cases.
+                      </p>
+                      <div className="inline-flex gap-2 no-print">
+                        <Link href="/analyzer" className="ui-btn-primary h-8 text-[12px]">
+                          Analyze artifact
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => void handleSimulate()}
+                          className="ui-btn-secondary h-8 text-[12px]"
+                        >
+                          Load sample data
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 )}
@@ -477,50 +506,55 @@ export default function Dashboard() {
           </div>
         </section>
 
-        {/* Live IOCs & MITRE ATT&CK Matrix Summary */}
-        <section className="lg:col-span-4 soc-panel flex flex-col">
-          <div className="h-9 px-4 border-b border-[#26303D] bg-[#181F29] flex items-center justify-between">
-            <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-[#E6EBF1]">
-              Top IOCs &amp; ATT&amp;CK Techniques
-            </h2>
+        <section className="lg:col-span-4 ui-card flex flex-col">
+          <div className="ui-card-header">
+            <h2 className="ui-card-title">Top indicators &amp; techniques</h2>
           </div>
-          <div className="p-3.5 space-y-4 flex-1">
+          <div className="p-5 space-y-5 flex-1">
             <div>
-              <div className="soc-label mb-2">Observed Indicators</div>
+              <div className="ui-label mb-2.5">Observed IOCs</div>
               {topIndicators.length === 0 ? (
-                <p className="text-[11px] font-mono text-[#5C6A7B]">No indicators extracted yet.</p>
+                <p className="text-[12px] text-[var(--text-muted)]">
+                  No indicators extracted yet.
+                </p>
               ) : (
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   {topIndicators.map(([ioc, count]) => (
                     <Link
                       key={ioc}
                       href={`/cases?q=${encodeURIComponent(ioc)}`}
-                      className="flex items-center justify-between gap-2 px-2 py-1 bg-[#0B0F14] border border-[#1C2430] hover:border-[#0F62FE] transition-colors text-[11px] font-mono"
+                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-[var(--radius-active)] bg-[var(--bg-input)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] transition-colors text-[12px] font-mono"
                     >
-                      <span className="text-[#08BDBA] truncate">{ioc}</span>
-                      <span className="text-[#7E8B9B] tabular shrink-0">×{count}</span>
+                      <span className="text-[var(--accent-secondary)] truncate">{ioc}</span>
+                      <span className="text-[var(--text-muted)] tabular shrink-0">×{count}</span>
                     </Link>
                   ))}
                 </div>
               )}
             </div>
 
-            <div className="border-t border-[#1C2430] pt-3">
-              <div className="soc-label mb-2">MITRE ATT&amp;CK Hits</div>
+            <div className="border-t border-[var(--border-subtle)] pt-4">
+              <div className="ui-label mb-2.5">MITRE ATT&amp;CK hits</div>
               {topMitre.length === 0 ? (
-                <p className="text-[11px] font-mono text-[#5C6A7B]">No technique mappings yet.</p>
+                <p className="text-[12px] text-[var(--text-muted)]">
+                  No technique mappings recorded yet.
+                </p>
               ) : (
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   {topMitre.map((m) => (
                     <div
                       key={m.id}
-                      className="flex items-center justify-between gap-2 px-2 py-1.5 bg-[#0B0F14] border border-[#1C2430] text-[11px]"
+                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-[var(--radius-active)] bg-[var(--bg-input)] border border-[var(--border-subtle)] text-[12px]"
                     >
-                      <div className="min-w-0">
-                        <span className="font-mono font-semibold text-[#4589FF]">{m.id}</span>
-                        <span className="text-[#C2CCD8] ml-1.5 truncate">{m.name}</span>
+                      <div className="min-w-0 truncate">
+                        <span className="font-mono font-medium text-[var(--accent-text)]">
+                          {m.id}
+                        </span>
+                        <span className="text-[var(--text-body)] ml-1.5">{m.name}</span>
                       </div>
-                      <span className="font-mono text-[#7E8B9B] tabular shrink-0">{m.count}</span>
+                      <span className="font-mono text-[var(--text-muted)] tabular shrink-0">
+                        {m.count}
+                      </span>
                     </div>
                   ))}
                 </div>

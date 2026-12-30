@@ -43,12 +43,13 @@ module.exports = {
       },
       borderRadius: {
         none: '0px',
-        sm: 'var(--radius-active)',
+        sm: '4px',
         DEFAULT: 'var(--radius-active)',
         md: 'var(--radius-active)',
-        lg: 'var(--radius-active)',
-        xl: 'var(--radius-active)',
-        '2xl': 'var(--radius-active)',
+        lg: 'calc(var(--radius-active) + 2px)',
+        xl: 'calc(var(--radius-active) + 4px)',
+        '2xl': 'calc(var(--radius-active) + 8px)',
+        full: '9999px',
       },
       backgroundImage: {
         'tactical-grid':

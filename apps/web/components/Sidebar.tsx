@@ -21,7 +21,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
         name: 'Command Overview',
         href: '/',
         code: 'OVW',
-        icon: 'M3 3h7v7H3V3zm11 0h7v7h-7V3zM3 14h7v7H3v-7zm11 0h7v7h-7v-7z',
+        icon: 'M4 5a1 1 0 011-1h4a1 1 0 011 1v5a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm10 0a1 1 0 011-1h4a1 1 0 011 1v2a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zm10-3a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1v-7z',
       },
       {
         name: 'Case Docket',
@@ -39,7 +39,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
         name: 'Artifact Analyzer',
         href: '/analyzer',
         code: 'ATI',
-        icon: 'M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z',
+        icon: 'M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z',
       },
       {
         name: 'Evidence Locker',
@@ -51,7 +51,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
         name: 'Intel Briefings',
         href: '/intelligence',
         code: 'BRF',
-        icon: 'M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
+        icon: 'M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z',
       },
       {
         name: 'Plugins & Tools',
@@ -94,25 +94,44 @@ export function Sidebar() {
   return (
     <aside
       className={`${
-        collapsed ? 'w-[58px]' : 'w-[228px]'
-      } bg-[#0E131A] border-r border-[#26303D] flex flex-col h-full shrink-0 transition-[width] duration-150 no-print`}
+        collapsed ? 'w-[68px]' : 'w-[244px]'
+      } bg-[var(--bg-sidebar)] border-r border-[var(--border-main)] flex flex-col h-full shrink-0 transition-[width] duration-150 no-print`}
     >
       {/* Brand header */}
-      <div className={`h-12 border-b border-[#26303D] flex items-center shrink-0 ${collapsed ? 'justify-center px-2' : 'justify-between px-4'}`}>
-        <Link href="/" className="flex items-center gap-2.5 min-w-0" title="AEGIS">
-          <div className="w-6 h-6 bg-[#0F62FE] flex items-center justify-center shrink-0">
-            <svg className="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 3l7 3v5c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6l7-3z" />
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M9 12l2 2 4-4" />
+      <div
+        className={`h-14 border-b border-[var(--border-subtle)] flex items-center shrink-0 ${
+          collapsed ? 'justify-center px-2' : 'justify-between px-4'
+        }`}
+      >
+        <Link href="/" className="flex items-center gap-2.5 min-w-0" title="Aegis">
+          <div className="w-7 h-7 rounded-[var(--radius-active)] bg-[var(--accent)] flex items-center justify-center shrink-0 shadow-sm">
+            <svg
+              className="w-4 h-4 text-[var(--accent-fg)]"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2.1}
+                d="M12 3l7 3v5c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6l7-3z"
+              />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2.1}
+                d="M9 12l2 2 4-4"
+              />
             </svg>
           </div>
           {!collapsed && (
             <div className="min-w-0">
-              <div className="text-[13px] font-bold tracking-[0.14em] text-white leading-none">
-                AEGIS
+              <div className="text-[14px] font-semibold tracking-[-0.015em] text-[var(--text-primary)] leading-tight">
+                Aegis
               </div>
-              <div className="text-[9px] font-mono tracking-[0.1em] text-[#7E8B9B] mt-0.5 truncate">
-                SOC · THREAT INTEL
+              <div className="text-[11px] text-[var(--text-muted)] leading-tight truncate">
+                Security Workspace
               </div>
             </div>
           )}
@@ -124,19 +143,21 @@ export function Sidebar() {
             aria-label="Collapse sidebar"
             title="Collapse sidebar"
             onClick={() => setAppearance({ sidebarCollapsed: true })}
-            className="text-xs font-mono text-[#7E8B9B] hover:text-white px-1"
+            className="w-7 h-7 flex items-center justify-center rounded-[var(--radius-active)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-colors"
           >
-            «
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
+            </svg>
           </button>
         )}
       </div>
 
       {/* Navigation sections */}
-      <nav className="flex-1 py-3 overflow-y-auto space-y-5">
+      <nav className="flex-1 py-4 px-2.5 overflow-y-auto space-y-5">
         {NAV_GROUPS.map((group) => (
           <div key={group.label}>
             {!collapsed && (
-              <div className="px-4 mb-1.5 text-[10px] font-mono font-semibold tracking-[0.1em] uppercase text-[#5C6A7B]">
+              <div className="px-2.5 mb-1.5 text-[11px] font-medium text-[var(--text-muted)]">
                 {group.label}
               </div>
             )}
@@ -148,40 +169,57 @@ export function Sidebar() {
                     key={item.href}
                     href={item.href}
                     title={item.name}
-                    className={`relative flex items-center ${
-                      collapsed ? 'justify-center px-2 py-2.5' : 'justify-between px-4 py-2'
-                    } text-[12px] font-medium transition-colors ${
+                    className={`flex items-center rounded-[var(--radius-active)] ${
+                      collapsed
+                        ? 'justify-center h-9 w-full'
+                        : 'justify-between h-9 px-2.5'
+                    } text-[13px] font-medium transition-colors ${
                       isActive
-                        ? 'bg-[#181F29] text-white'
-                        : 'text-[#9AA6B5] hover:text-white hover:bg-[#141B24]'
+                        ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-[inset_0_0_0_1px_var(--border-main)]'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]/60'
                     }`}
                   >
-                    {isActive && (
-                      <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-[#0F62FE]" />
-                    )}
                     <span className="flex items-center gap-2.5 min-w-0">
                       <svg
                         className={`w-4 h-4 shrink-0 ${
-                          isActive ? 'text-[#4589FF]' : 'text-[#6A788A]'
+                          isActive
+                            ? 'text-[var(--accent-text)]'
+                            : 'text-[var(--text-muted)]'
                         }`}
                         fill="none"
                         viewBox="0 0 24 24"
                         stroke="currentColor"
                       >
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d={item.icon} />
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={1.7}
+                          d={item.icon}
+                        />
                         {item.href === '/settings' && (
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={1.7}
+                            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                          />
                         )}
                       </svg>
                       {!collapsed && <span className="truncate">{item.name}</span>}
                     </span>
                     {!collapsed &&
                       (item.badgeKey === 'openCases' && openCases > 0 ? (
-                        <span className="px-1.5 py-0.5 text-[10px] font-mono tabular font-semibold bg-[#DA1E28]/20 text-[#FA4D56] border border-[#DA1E28]/40">
+                        <span className="px-1.5 py-0.5 text-[10px] font-medium tabular rounded-full bg-[var(--danger-soft)] text-[var(--danger-text)]">
                           {openCases}
                         </span>
                       ) : (
-                        <span className="text-[9px] font-mono text-[#4E5B6B]">
+                        <span
+                          className={`text-[10px] font-mono tracking-wide ${
+                            isActive
+                              ? 'text-[var(--text-secondary)]'
+                              : 'text-[var(--text-faint)]'
+                          }`}
+                        >
                           {item.code}
                         </span>
                       ))}
@@ -193,30 +231,35 @@ export function Sidebar() {
         ))}
       </nav>
 
-      {/* Node status footer */}
-      <div className="p-2.5 border-t border-[#26303D] bg-[#0B0F14] text-[10px] font-mono">
+      {/* Subtle status footer */}
+      <div className="p-3 border-t border-[var(--border-subtle)] shrink-0">
         {collapsed ? (
           <button
             type="button"
             aria-label="Expand sidebar"
             title="Expand sidebar"
             onClick={() => setAppearance({ sidebarCollapsed: false })}
-            className="w-full h-7 flex items-center justify-center text-[#7E8B9B] hover:text-white border border-[#26303D] bg-[#12171F]"
+            className="w-full h-8 flex items-center justify-center rounded-[var(--radius-active)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-colors"
           >
-            »
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+            </svg>
           </button>
         ) : (
-          <div className="space-y-1.5 px-0.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[#7E8B9B]">AUTH STATE</span>
-              <span className={isSignedIn ? 'text-[#24A148]' : 'text-[#F1C21B]'}>
-                {isSignedIn ? 'VERIFIED' : 'GUEST'}
+          <div className="px-2.5 py-2 rounded-[var(--radius-active)] bg-[var(--bg-panel)] border border-[var(--border-subtle)] space-y-1">
+            <div className="flex items-center gap-2 text-[12px] font-medium text-[var(--text-body)]">
+              <span
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                  isSignedIn ? 'bg-[var(--success)]' : 'bg-[var(--warning)]'
+                }`}
+              />
+              <span className="truncate">
+                {isSignedIn ? 'Cloud AI connected' : 'Local rules active'}
               </span>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-[#7E8B9B]">STORAGE</span>
-              <span className="text-[#A8B3C2]">LOCAL-FIRST</span>
-            </div>
+            <p className="text-[11px] text-[var(--text-muted)] pl-3.5">
+              {isSignedIn ? 'Saved locally in browser' : 'Sign in for cloud AI'}
+            </p>
           </div>
         )}
       </div>

@@ -42,53 +42,50 @@ export function CommandPalette({ open, onClose }: Props) {
 
   const commands = useMemo<CommandItem[]>(() => {
     const items: CommandItem[] = [
-      // Navigation
       { id: 'nav-home', group: 'Navigate', label: 'Command Overview', hint: '/', run: () => router.push('/') },
-      { id: 'nav-analyzer', group: 'Navigate', label: 'Artifact Analyzer (ATI Engine)', hint: '/analyzer', run: () => router.push('/analyzer') },
+      { id: 'nav-analyzer', group: 'Navigate', label: 'Artifact Analyzer', hint: '/analyzer', run: () => router.push('/analyzer') },
       { id: 'nav-cases', group: 'Navigate', label: 'Case Docket', hint: '/cases', run: () => router.push('/cases') },
-      { id: 'nav-evidence', group: 'Navigate', label: 'Evidence Locker & Chain of Custody', hint: '/evidence', run: () => router.push('/evidence') },
-      { id: 'nav-intel', group: 'Navigate', label: 'Intel Briefings (Live RSS)', hint: '/intelligence', run: () => router.push('/intelligence') },
-      { id: 'nav-plugins', group: 'Navigate', label: 'Plugins & Extensions Hub', hint: '/plugins', run: () => router.push('/plugins') },
+      { id: 'nav-evidence', group: 'Navigate', label: 'Evidence Locker', hint: '/evidence', run: () => router.push('/evidence') },
+      { id: 'nav-intel', group: 'Navigate', label: 'Intel Briefings', hint: '/intelligence', run: () => router.push('/intelligence') },
+      { id: 'nav-plugins', group: 'Navigate', label: 'Plugins & Tools', hint: '/plugins', run: () => router.push('/plugins') },
       { id: 'nav-docs', group: 'Navigate', label: 'Field Guide', hint: '/docs', run: () => router.push('/docs') },
-      { id: 'nav-settings', group: 'Navigate', label: 'System Configuration', hint: '/settings', run: () => router.push('/settings') },
+      { id: 'nav-settings', group: 'Navigate', label: 'Configuration', hint: '/settings', run: () => router.push('/settings') },
 
-      // Controls & Display
-      { id: 'ui-appearance', group: 'Display & Controls', label: 'Open Appearance & Font Studio', run: openAppearance },
-      { id: 'ui-clock', group: 'Display & Controls', label: 'Configure Date, Time & Timezone', run: openClockSettings },
+      { id: 'ui-appearance', group: 'Display', label: 'Open Appearance Studio', run: openAppearance },
+      { id: 'ui-clock', group: 'Display', label: 'Date, time & timezone settings', run: openClockSettings },
       {
         id: 'ui-zoom-in',
-        group: 'Display & Controls',
-        label: `Zoom In (${clampZoom(appearance.zoom + 10)}%)`,
+        group: 'Display',
+        label: `Zoom in (${clampZoom(appearance.zoom + 10)}%)`,
         hint: 'Ctrl + =',
         run: () => setAppearance({ zoom: clampZoom(appearance.zoom + 10) }),
       },
       {
         id: 'ui-zoom-out',
-        group: 'Display & Controls',
-        label: `Zoom Out (${clampZoom(appearance.zoom - 10)}%)`,
+        group: 'Display',
+        label: `Zoom out (${clampZoom(appearance.zoom - 10)}%)`,
         hint: 'Ctrl + -',
         run: () => setAppearance({ zoom: clampZoom(appearance.zoom - 10) }),
       },
       {
         id: 'ui-zoom-reset',
-        group: 'Display & Controls',
-        label: 'Reset Zoom to 100%',
+        group: 'Display',
+        label: 'Reset zoom to 100%',
         hint: 'Ctrl + 0',
         run: () => setAppearance({ zoom: 100 }),
       },
       {
         id: 'ui-sidebar',
-        group: 'Display & Controls',
-        label: appearance.sidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar to Rail',
+        group: 'Display',
+        label: appearance.sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar',
         run: () => setAppearance({ sidebarCollapsed: !appearance.sidebarCollapsed }),
       },
-      { id: 'ui-fullscreen', group: 'Display & Controls', label: 'Toggle Fullscreen Mode', run: toggleFullscreen },
+      { id: 'ui-fullscreen', group: 'Display', label: 'Toggle fullscreen', run: toggleFullscreen },
 
-      // Themes
       ...THEME_PRESETS.map((t) => ({
         id: `theme-${t.id}`,
-        group: 'Switch Theme',
-        label: `Theme: ${t.name}`,
+        group: 'Themes',
+        label: `Switch theme: ${t.name}`,
         hint: t.description,
         run: () => {
           setAppearance({ theme: t.id, customAccent: null });
@@ -96,11 +93,10 @@ export function CommandPalette({ open, onClose }: Props) {
         },
       })),
 
-      // Actions
       {
         id: 'act-csv',
         group: 'Actions',
-        label: 'Export Cases as CSV',
+        label: 'Export cases as CSV',
         run: () => {
           if (threats.length === 0) toast.error('No cases to export.');
           else exportThreatsCsv(threats);
@@ -109,24 +105,23 @@ export function CommandPalette({ open, onClose }: Props) {
       {
         id: 'act-json',
         group: 'Actions',
-        label: 'Export JSON Workspace Backup',
+        label: 'Export JSON backup',
         run: () => exportThreatsJson(threats),
       },
-      { id: 'act-print', group: 'Actions', label: 'Print / Save PDF Report', run: printDashboardReport },
+      { id: 'act-print', group: 'Actions', label: 'Print or save PDF report', run: printDashboardReport },
       {
         id: 'act-sim',
         group: 'Actions',
-        label: 'Run Attack Simulation (3 Events)',
+        label: 'Load 3 sample cases',
         run: () => {
           void simulateAttack();
-          toast.success('Ingested 3 simulated incidents.');
+          toast.success('Added 3 sample cases tagged SIM.');
         },
       },
 
-      // Recent cases quick jump
       ...threats.slice(0, 10).map((c) => ({
         id: `case-${c.id}`,
-        group: 'Cases',
+        group: 'Recent cases',
         label: `${c.id} — ${c.threatType}`,
         hint: `${c.classification} · ${c.status}`,
         run: () => router.push(`/cases?id=${encodeURIComponent(c.id)}`),
@@ -169,15 +164,22 @@ export function CommandPalette({ open, onClose }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-[160] bg-black/70 flex items-start justify-center pt-[10vh] px-4 no-print"
+      className="fixed inset-0 z-[160] ui-overlay flex items-start justify-center pt-[12vh] px-4 no-print"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl bg-[#0E131A] border border-[#384658] shadow-2xl overflow-hidden flex flex-col max-h-[75vh]"
+        className="w-full max-w-lg ui-modal overflow-hidden flex flex-col max-h-[70vh]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2 px-3.5 border-b border-[#26303D] bg-[#181F29]">
-          <span className="text-xs font-mono text-[#4589FF]">&gt;</span>
+        <div className="flex items-center gap-2.5 px-4 border-b border-[var(--border-subtle)]">
+          <svg
+            className="w-4 h-4 text-[var(--text-muted)] shrink-0"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
           <input
             ref={inputRef}
             type="text"
@@ -196,21 +198,24 @@ export function CommandPalette({ open, onClose }: Props) {
                 execute(filtered[activeIndex]!);
               }
             }}
-            placeholder="Type a command, theme, page, or Case ID..."
-            className="flex-1 h-11 bg-transparent text-xs md:text-sm font-mono text-white focus:outline-none placeholder:text-[#6A788A]"
+            placeholder="Jump to a page, action, theme, or case..."
+            className="flex-1 h-12 bg-transparent text-[14px] text-[var(--text-primary)] focus:outline-none placeholder:text-[var(--text-muted)]"
           />
           <button
             type="button"
+            aria-label="Close command palette"
             onClick={onClose}
-            className="text-[10px] font-mono text-[#7E8B9B] px-1.5 py-0.5 border border-[#384658]"
+            className="ui-close-btn"
           >
-            ESC
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
           </button>
         </div>
 
-        <div className="overflow-y-auto divide-y divide-[#1C2430]">
+        <div className="p-1.5 overflow-y-auto space-y-0.5">
           {filtered.length === 0 ? (
-            <div className="p-6 text-center text-xs font-mono text-[#7E8B9B]">
+            <div className="py-10 text-center text-[13px] text-[var(--text-muted)]">
               No matching commands.
             </div>
           ) : (
@@ -220,20 +225,22 @@ export function CommandPalette({ open, onClose }: Props) {
                 type="button"
                 onMouseEnter={() => setActiveIndex(idx)}
                 onClick={() => execute(item)}
-                className={`w-full px-4 py-2.5 flex items-center justify-between gap-3 text-left transition-colors ${
-                  idx === activeIndex ? 'bg-[#0F62FE]/20' : 'hover:bg-[#181F29]'
+                className={`w-full px-3 py-2.5 rounded-[var(--radius-active)] flex items-center justify-between gap-3 text-left transition-colors ${
+                  idx === activeIndex
+                    ? 'bg-[var(--accent-soft)] text-[var(--text-primary)]'
+                    : 'hover:bg-[var(--bg-elevated)] text-[var(--text-body)]'
                 }`}
               >
                 <div className="min-w-0">
-                  <span className="text-[9px] font-mono uppercase tracking-[0.08em] text-[#7E8B9B] block">
-                    {item.group}
-                  </span>
-                  <span className="text-xs font-medium text-white truncate block">
+                  <span className="text-[13px] font-medium truncate block">
                     {item.label}
+                  </span>
+                  <span className="text-[11px] text-[var(--text-muted)] block">
+                    {item.group}
                   </span>
                 </div>
                 {item.hint && (
-                  <span className="text-[10px] font-mono text-[#7E8B9B] shrink-0">
+                  <span className="text-[11px] font-mono text-[var(--text-muted)] shrink-0">
                     {item.hint}
                   </span>
                 )}
@@ -242,9 +249,9 @@ export function CommandPalette({ open, onClose }: Props) {
           )}
         </div>
 
-        <div className="px-3.5 py-2 bg-[#12171F] border-t border-[#26303D] flex items-center justify-between text-[10px] font-mono text-[#7E8B9B]">
-          <span>↑↓ Navigate · Enter Execute</span>
-          <span>Ctrl/Cmd + K</span>
+        <div className="px-4 py-2.5 bg-[var(--bg-sidebar)] border-t border-[var(--border-subtle)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+          <span>Use arrow keys and Enter to run</span>
+          <span className="font-mono">Ctrl / Cmd + K</span>
         </div>
       </div>
     </div>

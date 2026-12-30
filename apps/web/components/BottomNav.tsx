@@ -12,12 +12,12 @@ const PRIMARY_ITEMS = [
   {
     name: 'Overview',
     href: '/',
-    icon: 'M3 3h7v7H3V3zm11 0h7v7h-7V3zM3 14h7v7H3v-7zm11 0h7v7h-7v-7z',
+    icon: 'M4 5a1 1 0 011-1h4a1 1 0 011 1v5a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm10 0a1 1 0 011-1h4a1 1 0 011 1v2a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zm10-3a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1v-7z',
   },
   {
     name: 'Analyzer',
     href: '/analyzer',
-    icon: 'M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z',
+    icon: 'M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z',
   },
   {
     name: 'Docket',
@@ -33,7 +33,7 @@ const PRIMARY_ITEMS = [
 
 const MORE_ITEMS = [
   { name: 'Intel Briefings', code: 'BRF', href: '/intelligence' },
-  { name: 'Plugins & Extensions', code: 'PLG', href: '/plugins' },
+  { name: 'Plugins & Tools', code: 'PLG', href: '/plugins' },
   { name: 'Field Guide', code: 'FGD', href: '/docs' },
   { name: 'Configuration', code: 'CFG', href: '/settings' },
 ];
@@ -60,24 +60,26 @@ export function BottomNav() {
     <>
       {moreOpen && (
         <div
-          className="md:hidden fixed inset-0 z-[105] bg-black/75 flex items-end no-print"
+          className="md:hidden fixed inset-0 z-[105] ui-overlay flex items-end no-print"
           onClick={() => setMoreOpen(false)}
         >
           <div
-            className="w-full bg-[#0E131A] border-t border-[#384658] p-4 pb-16 space-y-3"
+            className="w-full bg-[var(--bg-panel)] border-t border-[var(--border-strong)] rounded-t-2xl p-4 pb-20 space-y-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-[#26303D] pb-2">
-              <span className="text-[10px] font-mono uppercase tracking-[0.1em] font-semibold text-[#A8B3C2]">
-                Navigation &amp; Tools
+            <div className="flex items-center justify-between">
+              <span className="text-[13px] font-semibold text-[var(--text-primary)]">
+                More
               </span>
               <button
                 type="button"
                 aria-label="Close menu"
                 onClick={() => setMoreOpen(false)}
-                className="text-xs font-mono text-[#7E8B9B] hover:text-white px-2 py-0.5 border border-[#26303D]"
+                className="ui-close-btn"
               >
-                ESC
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
               </button>
             </div>
 
@@ -86,45 +88,44 @@ export function BottomNav() {
                 type="text"
                 value={mobileSearch}
                 onChange={(e) => setMobileSearch(e.target.value)}
-                placeholder="Query Case ID, IOC, CVE..."
-                className="flex-1 h-9 bg-[#0B0F14] border border-[#26303D] rounded-[2px] px-3 text-xs font-mono text-white focus:outline-none focus:border-[#0F62FE]"
+                placeholder="Search cases, IOCs, CVEs..."
+                className="ui-input flex-1"
               />
-              <button
-                type="submit"
-                className="h-9 px-4 bg-[#0F62FE] text-white text-xs font-semibold uppercase tracking-wider rounded-[2px]"
-              >
-                Query
+              <button type="submit" className="ui-btn-primary">
+                Search
               </button>
             </form>
 
-            <div className="border border-[#26303D] divide-y divide-[#26303D]">
+            <div className="rounded-[var(--radius-active)] border border-[var(--border-main)] overflow-hidden divide-y divide-[var(--border-subtle)]">
               {MORE_ITEMS.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
                   onClick={() => setMoreOpen(false)}
-                  className={`flex items-center justify-between px-3.5 py-3 text-xs font-medium ${
+                  className={`flex items-center justify-between px-3.5 py-3 text-[13px] font-medium ${
                     pathname === item.href
-                      ? 'bg-[#181F29] text-white border-l-2 border-l-[#0F62FE]'
-                      : 'bg-[#12171F] text-[#C2CCD8]'
+                      ? 'bg-[var(--bg-elevated)] text-[var(--accent-text)]'
+                      : 'bg-[var(--bg-panel)] text-[var(--text-body)]'
                   }`}
                 >
                   <span>{item.name}</span>
-                  <span className="text-[10px] font-mono text-[#6A788A]">{item.code}</span>
+                  <span className="text-[10px] font-mono text-[var(--text-faint)]">
+                    {item.code}
+                  </span>
                 </Link>
               ))}
             </div>
 
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={() => {
                   setMoreOpen(false);
                   openAppearance();
                 }}
-                className="h-9 bg-[#12171F] border border-[#26303D] text-[10px] font-mono uppercase text-[#4589FF]"
+                className="ui-btn-secondary h-9 text-[12px] px-2"
               >
-                Theme/Zoom
+                Theme
               </button>
               <button
                 type="button"
@@ -132,9 +133,9 @@ export function BottomNav() {
                   setMoreOpen(false);
                   openClockSettings();
                 }}
-                className="h-9 bg-[#12171F] border border-[#26303D] text-[10px] font-mono uppercase text-[#08BDBA]"
+                className="ui-btn-secondary h-9 text-[12px] px-2"
               >
-                Date/Time
+                Date &amp; time
               </button>
               <button
                 type="button"
@@ -142,7 +143,7 @@ export function BottomNav() {
                   setMoreOpen(false);
                   openCommandPalette();
                 }}
-                className="h-9 bg-[#12171F] border border-[#26303D] text-[10px] font-mono uppercase text-[#D0D8E2]"
+                className="ui-btn-secondary h-9 text-[12px] px-2"
               >
                 Commands
               </button>
@@ -160,7 +161,7 @@ export function BottomNav() {
                   setMoreOpen(false);
                   toast.success('Exported CSV report.');
                 }}
-                className="h-9 bg-[#12171F] border border-[#26303D] text-[11px] font-mono uppercase text-[#D0D8E2] rounded-[2px]"
+                className="ui-btn-secondary h-9 text-[12px]"
               >
                 Export CSV
               </button>
@@ -171,7 +172,7 @@ export function BottomNav() {
                   setMoreOpen(false);
                   toast.success('Exported JSON backup.');
                 }}
-                className="h-9 bg-[#12171F] border border-[#26303D] text-[11px] font-mono uppercase text-[#D0D8E2] rounded-[2px]"
+                className="ui-btn-secondary h-9 text-[12px]"
               >
                 Export JSON
               </button>
@@ -182,7 +183,7 @@ export function BottomNav() {
 
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 w-full h-14 bg-[#0E131A] border-t border-[#26303D] z-[110] grid grid-cols-5 no-print"
+        className="md:hidden fixed bottom-0 left-0 w-full h-16 bg-[var(--bg-sidebar)]/95 backdrop-blur-md border-t border-[var(--border-main)] z-[110] grid grid-cols-5 no-print"
       >
         {PRIMARY_ITEMS.map((item) => {
           const isActive = pathname === item.href;
@@ -190,17 +191,16 @@ export function BottomNav() {
             <Link
               key={item.name}
               href={item.href}
-              className={`relative flex flex-col items-center justify-center gap-1 transition-colors ${
-                isActive ? 'text-white bg-[#181F29]' : 'text-[#7E8B9B] hover:text-white'
+              className={`flex flex-col items-center justify-center gap-1 transition-colors ${
+                isActive
+                  ? 'text-[var(--accent-text)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {isActive && (
-                <span className="absolute top-0 left-0 right-0 h-[2px] bg-[#0F62FE]" />
-              )}
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg className="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d={item.icon} />
               </svg>
-              <span className="text-[9px] font-mono uppercase tracking-wider">{item.name}</span>
+              <span className="text-[10px] font-medium">{item.name}</span>
             </Link>
           );
         })}
@@ -208,17 +208,16 @@ export function BottomNav() {
         <button
           type="button"
           onClick={() => setMoreOpen((open) => !open)}
-          className={`relative flex flex-col items-center justify-center gap-1 transition-colors ${
-            moreOpen || isMoreActive ? 'text-white bg-[#181F29]' : 'text-[#7E8B9B] hover:text-white'
+          className={`flex flex-col items-center justify-center gap-1 transition-colors ${
+            moreOpen || isMoreActive
+              ? 'text-[var(--accent-text)]'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
           }`}
         >
-          {(moreOpen || isMoreActive) && (
-            <span className="absolute top-0 left-0 right-0 h-[2px] bg-[#0F62FE]" />
-          )}
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg className="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M4 6h16M4 12h16M4 18h16" />
           </svg>
-          <span className="text-[9px] font-mono uppercase tracking-wider">More</span>
+          <span className="text-[10px] font-medium">More</span>
         </button>
       </nav>
     </>

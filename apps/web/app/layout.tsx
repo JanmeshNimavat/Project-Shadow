@@ -5,17 +5,17 @@ import { Toaster } from "sonner";
 import { AppearanceProvider } from "../components/AppearanceProvider";
 
 export const viewport: Viewport = {
-  themeColor: "#0B0F14",
+  themeColor: "#0C0E12",
 };
 
 export const metadata: Metadata = {
-  title: "AEGIS | Cyber Intelligence & SOC Operations Platform",
+  title: "Aegis — Cyber Case Management & Threat Intelligence",
   description:
-    "Enterprise Cyber Crime Case Management, Threat Intelligence & Digital Forensics Console",
+    "Modern cybercrime case management, artifact triage, evidence integrity, and threat intelligence workspace.",
   manifest: "/manifest.json",
 };
 
-// Tiny synchronous bootstrap script to apply saved theme/font/zoom before first paint (zero flash).
+// Apply saved theme, font, radius, density, and zoom before first paint (no flash).
 const THEME_BOOT_SCRIPT = `
 try {
   var raw = localStorage.getItem('aegis_threats');
@@ -23,16 +23,18 @@ try {
   if (raw) {
     var parsed = JSON.parse(raw);
     var ap = parsed && parsed.state && parsed.state.appearance;
+    var ver = parsed && typeof parsed.version === 'number' ? parsed.version : 0;
     if (ap) {
       var tMap = {'qradar-dark':'obsidian-blue','splunk-midnight':'abyssal-teal','carbon-light':'daylight-slate'};
       var fMap = {'ibm-sans':'enterprise-sans'};
       var fonts = {
-        'enterprise-sans': '"Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif',
+        'enterprise-sans': '-apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", system-ui, "Helvetica Neue", Arial, sans-serif',
         'geometric': '"Inter", "Aptos", "Helvetica Neue", Arial, system-ui, sans-serif',
         'editorial': 'Georgia, "Cambria", "Times New Roman", serif',
         'terminal-mono': '"Cascadia Mono", "Consolas", ui-monospace, SFMono-Regular, monospace',
         'readable': 'Verdana, "Tahoma", "Segoe UI", sans-serif'
       };
+      var radii = { sharp: '0px', tactical: '4px', balanced: '8px', soft: '12px' };
       var theme = tMap[ap.theme] || ap.theme || 'obsidian-blue';
       var isLight = theme === 'daylight-slate';
       root.setAttribute('data-theme', theme);
@@ -40,7 +42,9 @@ try {
       root.style.colorScheme = isLight ? 'light' : 'dark';
       var fk = fMap[ap.font] || ap.font;
       if (fonts[fk]) root.style.setProperty('--font-active', fonts[fk]);
-      if (ap.radius) root.setAttribute('data-radius', ap.radius);
+      var rk = (ver < 7 && (!ap.radius || ap.radius === 'tactical')) ? 'balanced' : (ap.radius || 'balanced');
+      root.setAttribute('data-radius', rk);
+      if (radii[rk]) root.style.setProperty('--radius-active', radii[rk]);
       if (ap.density) root.setAttribute('data-density', ap.density);
       if (ap.bgPattern) root.setAttribute('data-pattern', ap.bgPattern);
       if (ap.highContrast) root.setAttribute('data-contrast', 'high');
@@ -51,7 +55,7 @@ try {
       if (ap.customAccent && /^#[0-9a-fA-F]{6}$/.test(ap.customAccent)) {
         root.style.setProperty('--accent', ap.customAccent);
         root.style.setProperty('--accent-text', ap.customAccent);
-        root.style.setProperty('--accent-soft', ap.customAccent + '24');
+        root.style.setProperty('--accent-soft', ap.customAccent + '22');
       }
     }
   }
@@ -65,14 +69,14 @@ export default function RootLayout({
 }) {
   return (
     <ClerkProvider>
-      <html lang="en" className="dark" data-theme="obsidian-blue" suppressHydrationWarning>
+      <html lang="en" className="dark" data-theme="obsidian-blue" data-radius="balanced" suppressHydrationWarning>
         <head>
           <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
         </head>
-        <body className="font-sans bg-[#0B0F14] text-[#F4F6F8] selection:bg-[#0F62FE]/30 selection:text-white antialiased">
+        <body className="font-sans bg-[var(--bg-canvas)] text-[var(--text-primary)] selection:bg-[var(--accent-soft)] selection:text-[var(--text-primary)] antialiased">
           <AppearanceProvider>{children}</AppearanceProvider>
           <Toaster
-            theme="dark"
+            theme="system"
             position="bottom-right"
             toastOptions={{
               style: {
@@ -80,7 +84,8 @@ export default function RootLayout({
                 border: "1px solid var(--border-strong)",
                 borderRadius: "var(--radius-active)",
                 color: "var(--text-primary)",
-                fontSize: "12px",
+                fontSize: "13px",
+                boxShadow: "var(--shadow-overlay)",
               },
             }}
           />

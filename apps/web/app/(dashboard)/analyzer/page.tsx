@@ -89,7 +89,7 @@ export default function AnalyzerPage() {
       });
       setContent(preview.slice(0, MAX_TEXT_BYTES));
       setArtifactType('Suspicious File');
-      toast.success(`Loaded ${file.name} (SHA-256 computed).`);
+      toast.success(`Loaded ${file.name} and computed SHA-256 digest.`);
     } catch {
       toast.error('Failed to read or hash attached file.');
     }
@@ -109,7 +109,7 @@ export default function AnalyzerPage() {
       actor: actorName,
     });
     setSavedCaseId(created.id);
-    toast.info(`Saved local heuristic analysis as ${created.id}`);
+    toast.info(`Saved local analysis as ${created.id}`);
   };
 
   const handleAnalyze = async () => {
@@ -129,7 +129,7 @@ export default function AnalyzerPage() {
         await runLocalFallback(
           trimmed,
           sha256,
-          'Guest Mode: executed deterministic local IOC & MITRE ATT&CK rules (zero external transmission). Sign in for NVIDIA Llama 3.1 70B inference.',
+          'Guest mode: analyzed locally with deterministic IOC and MITRE rules (no data sent externally). Sign in to enable cloud AI.',
         );
         return;
       }
@@ -156,7 +156,7 @@ export default function AnalyzerPage() {
           await runLocalFallback(
             trimmed,
             sha256,
-            `${data?.error ?? 'Cloud AI unavailable.'} Executed deterministic local analysis fallback.`,
+            `${data?.error ?? 'Cloud AI unavailable.'} Ran local analysis fallback instead.`,
           );
           return;
         }
@@ -175,7 +175,7 @@ export default function AnalyzerPage() {
         actor: actorName,
       });
       setSavedCaseId(created.id);
-      toast.success(`Analysis complete — logged as ${created.id}`);
+      toast.success(`Analysis saved as ${created.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unexpected analysis error.');
     } finally {
@@ -184,53 +184,42 @@ export default function AnalyzerPage() {
   };
 
   return (
-    <div className="space-y-4 pb-8">
-      {/* Header Toolbar */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2 pb-3 border-b border-[#26303D]">
+    <div className="space-y-6 pb-8">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold tracking-tight text-white">
-            Artifact Analyzer (ATI Engine)
-          </h1>
-          <p className="text-[11px] font-mono text-[#7E8B9B] mt-0.5">
-            PIPELINE: SHA-256 DIGEST → IOC EXTRACTION → MITRE ATT&amp;CK →{' '}
-            {isSignedIn ? 'NVIDIA LLAMA 3.1 70B' : 'LOCAL HEURISTIC RULESET'}
+          <h1 className="ui-page-title">Artifact Analyzer</h1>
+          <p className="ui-page-subtitle">
+            Inspect URLs, emails, logs, or files with SHA-256 hashing, IOC extraction, and MITRE mapping.
           </p>
         </div>
         {!isSignedIn && (
-          <Link
-            href="/sign-in"
-            className="h-7 px-3 border border-[#F1C21B]/50 bg-[#F1C21B]/10 text-[#F1C21B] text-[10px] font-mono uppercase tracking-wider flex items-center self-start md:self-auto"
-          >
-            Guest Mode · Sign In for Cloud AI →
+          <Link href="/sign-in" className="ui-badge ui-badge-warning self-start sm:self-auto py-1 px-3">
+            Guest mode · Sign in for cloud AI →
           </Link>
         )}
       </div>
 
-      {/* Split-Pane Workbench */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Input Console */}
-        <section className="soc-panel flex flex-col">
-          <div className="h-9 px-4 border-b border-[#26303D] bg-[#181F29] flex items-center justify-between">
-            <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-[#E6EBF1]">
-              1. Telemetry / Artifact Submission
-            </h2>
-            <span className="text-[10px] font-mono text-[#7E8B9B] tabular">
-              {content.length.toLocaleString()} / {MAX_TEXT_BYTES.toLocaleString()} B
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* Input */}
+        <section className="ui-card flex flex-col">
+          <div className="ui-card-header">
+            <h2 className="ui-card-title">Input artifact</h2>
+            <span className="text-[11px] font-mono text-[var(--text-muted)] tabular">
+              {content.length.toLocaleString()} / {MAX_TEXT_BYTES.toLocaleString()} bytes
             </span>
           </div>
 
-          <div className="p-4 space-y-3 flex-1 flex flex-col">
-            {/* Artifact Type Segmented Selector */}
-            <div className="flex flex-wrap border border-[#26303D] bg-[#0B0F14]">
+          <div className="p-5 space-y-4 flex-1 flex flex-col">
+            <div className="flex flex-wrap gap-1.5">
               {ARTIFACT_TYPES.map((type) => (
                 <button
                   key={type}
                   type="button"
                   onClick={() => setArtifactType(type)}
-                  className={`px-2.5 py-1.5 text-[11px] font-mono border-r border-b border-[#1C2430] transition-colors ${
+                  className={`px-3 py-1.5 rounded-full text-[12px] font-medium border transition-colors ${
                     artifactType === type
-                      ? 'bg-[#0F62FE] text-white font-semibold'
-                      : 'text-[#9AA6B5] hover:bg-[#181F29] hover:text-white'
+                      ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-fg)]'
+                      : 'bg-[var(--bg-input)] border-[var(--border-main)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
                   }`}
                 >
                   {type}
@@ -246,16 +235,19 @@ export default function AnalyzerPage() {
                   setContent(e.target.value);
                   if (fileMeta) setFileMeta(null);
                 }}
-                placeholder={`> Paste raw ${artifactType.toLowerCase()}, headers, SQL, URL, or log lines...`}
-                className="w-full h-72 bg-[#070A0E] border border-[#26303D] p-3 pb-10 text-[#E6EBF1] focus:outline-none focus:border-[#0F62FE] font-mono text-xs leading-relaxed resize-none placeholder:text-[#4E5B6B]"
+                placeholder={`Paste ${artifactType.toLowerCase()}, email headers, SQL, URLs, or log entries...`}
+                className="ui-textarea w-full h-72 pb-12 font-mono text-[12px] leading-relaxed resize-none"
               />
-              <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-2">
+              <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="h-7 px-2.5 bg-[#181F29] hover:bg-[#222B38] border border-[#384658] text-[10px] font-mono uppercase tracking-wider text-[#D0D8E2] flex items-center gap-1.5"
+                  className="ui-btn-secondary h-7 px-2.5 text-[11px]"
                 >
-                  Attach &amp; Hash File
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
+                  </svg>
+                  Attach &amp; hash file
                 </button>
                 {content && (
                   <button
@@ -268,7 +260,7 @@ export default function AnalyzerPage() {
                       setError('');
                       setSavedCaseId(null);
                     }}
-                    className="h-7 px-2.5 text-[10px] font-mono uppercase text-[#7E8B9B] hover:text-white"
+                    className="ui-btn-ghost h-7 px-2.5 text-[11px]"
                   >
                     Clear
                   </button>
@@ -287,15 +279,15 @@ export default function AnalyzerPage() {
             </div>
 
             {fileMeta && (
-              <div className="p-2.5 bg-[#0B0F14] border border-[#26303D] border-l-2 border-l-[#08BDBA] text-[11px] font-mono space-y-1">
-                <div className="flex justify-between text-[#D0D8E2]">
+              <div className="p-3 rounded-[var(--radius-active)] bg-[var(--bg-input)] border border-[var(--border-main)] text-[12px] space-y-1">
+                <div className="flex justify-between gap-2 text-[var(--text-primary)] font-medium">
                   <span className="truncate">{fileMeta.name}</span>
-                  <span className="text-[#7E8B9B] tabular shrink-0 ml-2">
+                  <span className="text-[var(--text-muted)] font-mono tabular shrink-0">
                     {fileMeta.sizeBytes.toLocaleString()} B
                   </span>
                 </div>
-                <p className="text-[10px] text-[#08BDBA] break-all">
-                  SHA256: {fileMeta.sha256}
+                <p className="text-[11px] font-mono text-[var(--accent-secondary)] break-all">
+                  SHA-256: {fileMeta.sha256}
                 </p>
               </div>
             )}
@@ -304,159 +296,165 @@ export default function AnalyzerPage() {
               type="button"
               onClick={() => void handleAnalyze()}
               disabled={isAnalyzing || !content.trim()}
-              className="h-9 w-full bg-[#0F62FE] hover:bg-[#0353E9] disabled:opacity-40 text-white text-xs font-mono font-semibold uppercase tracking-[0.08em] rounded-[2px] flex items-center justify-center gap-2 transition-colors"
+              className="ui-btn-primary w-full h-10"
             >
-              {isAnalyzing ? 'EXECUTING DIAGNOSTICS...' : 'EXECUTE ANALYSIS'}
+              {isAnalyzing ? 'Analyzing artifact...' : 'Analyze artifact'}
             </button>
 
             {error && (
-              <div className="p-2.5 bg-[#DA1E28]/10 border border-[#DA1E28]/40 text-[#FA4D56] text-xs font-mono">
-                ERROR: {error}
+              <div className="p-3 rounded-[var(--radius-active)] bg-[var(--danger-soft)] border border-[var(--danger-border)] text-[var(--danger-text)] text-[12px]">
+                {error}
               </div>
             )}
           </div>
         </section>
 
-        {/* Verdict Output Console */}
-        <section className="soc-panel flex flex-col">
-          <div className="h-9 px-4 border-b border-[#26303D] bg-[#181F29] flex items-center justify-between">
-            <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-[#E6EBF1]">
-              2. Intelligence Assessment
-            </h2>
+        {/* Results */}
+        <section className="ui-card flex flex-col">
+          <div className="ui-card-header">
+            <h2 className="ui-card-title">Assessment report</h2>
             {report && (
               <span
-                className={`px-1.5 py-0.5 text-[9px] font-mono font-semibold uppercase border ${
+                className={
                   report.analysisSource === 'nvidia-nim'
-                    ? 'bg-[#0F62FE]/15 text-[#4589FF] border-[#0F62FE]/50'
-                    : 'bg-[#F1C21B]/10 text-[#F1C21B] border-[#F1C21B]/40'
-                }`}
+                    ? 'ui-badge ui-badge-info'
+                    : 'ui-badge ui-badge-warning'
+                }
               >
-                {report.analysisSource === 'nvidia-nim' ? 'NVIDIA NIM' : 'LOCAL HEURISTIC'}
+                {report.analysisSource === 'nvidia-nim' ? 'Cloud AI' : 'Local rules'}
               </span>
             )}
           </div>
 
-          <div className="p-4 flex-1 flex flex-col gap-4">
+          <div className="p-5 flex-1 flex flex-col gap-5">
             {notice && (
-              <div className="p-2.5 bg-[#F1C21B]/10 border border-[#F1C21B]/30 text-[#F1C21B] text-[11px] font-mono">
+              <div className="p-3 rounded-[var(--radius-active)] bg-[var(--warning-soft)] border border-[var(--warning-border)] text-[var(--warning-text)] text-[12px] leading-relaxed">
                 {notice}
               </div>
             )}
 
             {!report && !isAnalyzing && (
-              <div className="flex-1 flex flex-col items-center justify-center text-center py-16 text-[#5C6A7B] font-mono text-xs gap-2">
-                <p>AWAITING ARTIFACT SUBMISSION</p>
-                <p className="text-[10px]">
-                  Supported: URLs, emails, PCAP text, Sysmon logs, SQL, PowerShell, binary headers.
+              <div className="flex-1 flex flex-col items-center justify-center text-center py-16 gap-2">
+                <div className="w-11 h-11 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-[var(--text-muted)] mb-1">
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                  </svg>
+                </div>
+                <p className="text-[13px] font-medium text-[var(--text-primary)]">
+                  Ready to inspect
+                </p>
+                <p className="text-[12px] text-[var(--text-muted)] max-w-xs">
+                  Paste content or attach a file on the left to generate a verdict, IOC list, and MITRE mapping.
                 </p>
               </div>
             )}
 
             {isAnalyzing && (
-              <div className="flex-1 flex flex-col items-center justify-center py-16 font-mono text-xs text-[#08BDBA] gap-2">
-                <span className="animate-pulse">&gt; computing SHA-256 &amp; extracting indicators...</span>
+              <div className="flex-1 flex flex-col items-center justify-center py-16 gap-3 text-[13px] text-[var(--text-muted)]">
+                <span className="w-6 h-6 rounded-full border-2 border-[var(--border-strong)] border-t-[var(--accent)] animate-spin" />
+                <span>Hashing artifact and extracting indicators...</span>
               </div>
             )}
 
             {report && !isAnalyzing && (
-              <div className="space-y-4">
-                {/* Verdict Banner */}
-                <div
-                  className={`p-3.5 bg-[#0B0F14] border border-[#26303D] border-l-4 flex items-center justify-between gap-4 ${
-                    report.classification === 'Malicious'
-                      ? 'border-l-[#DA1E28]'
-                      : report.classification === 'Suspicious'
-                      ? 'border-l-[#FF832B]'
-                      : 'border-l-[#24A148]'
-                  }`}
-                >
-                  <div>
-                    <div className="soc-label mb-1">Verdict / Threat Type</div>
-                    <div className="flex items-center gap-2 flex-wrap">
+              <div className="space-y-5">
+                <div className="p-4 rounded-[var(--radius-active)] bg-[var(--bg-input)] border border-[var(--border-main)] flex items-center justify-between gap-4">
+                  <div className="space-y-1.5">
+                    <span
+                      className={`ui-badge ${
+                        report.classification === 'Malicious'
+                          ? 'ui-badge-danger'
+                          : report.classification === 'Suspicious'
+                          ? 'ui-badge-warning'
+                          : 'ui-badge-success'
+                      }`}
+                    >
                       <span
-                        className={`px-2 py-0.5 text-[10px] font-mono font-bold uppercase border ${
+                        className={`w-1.5 h-1.5 rounded-full ${
                           report.classification === 'Malicious'
-                            ? 'bg-[#DA1E28]/15 text-[#FA4D56] border-[#DA1E28]/50'
+                            ? 'bg-[var(--danger)]'
                             : report.classification === 'Suspicious'
-                            ? 'bg-[#FF832B]/15 text-[#FF9D57] border-[#FF832B]/50'
-                            : 'bg-[#24A148]/15 text-[#42BE65] border-[#24A148]/50'
+                            ? 'bg-[var(--warning)]'
+                            : 'bg-[var(--success)]'
                         }`}
-                      >
-                        {report.classification}
-                      </span>
-                      <span className="text-sm font-semibold text-white">
-                        {report.threatType}
-                      </span>
+                      />
+                      {report.classification}
+                    </span>
+                    <div className="text-[15px] font-semibold text-[var(--text-primary)]">
+                      {report.threatType}
                     </div>
                   </div>
                   <div className="text-right shrink-0">
-                    <div className="soc-label">Score</div>
-                    <div className="text-2xl font-mono font-bold text-white tabular">
+                    <div className="text-[11px] text-[var(--text-muted)]">Confidence</div>
+                    <div className="text-[24px] font-semibold text-[var(--text-primary)] tabular leading-tight">
                       {report.confidenceScore}
-                      <span className="text-xs text-[#7E8B9B]">/100</span>
+                      <span className="text-[13px] font-normal text-[var(--text-muted)]">%</span>
                     </div>
                   </div>
                 </div>
 
                 <div>
-                  <div className="soc-label mb-1.5">Technical Assessment</div>
-                  <p className="p-3 bg-[#0B0F14] border border-[#26303D] text-xs text-[#D0D8E2] leading-relaxed">
+                  <div className="ui-label mb-1.5">Summary</div>
+                  <p className="text-[13px] text-[var(--text-body)] leading-relaxed">
                     {report.analysis}
                   </p>
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <div className="soc-label">
-                      Extracted Indicators ({report.indicators.length})
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="ui-label">
+                      Extracted indicators ({report.indicators.length})
                     </div>
                     {report.indicators.length > 0 && (
                       <button
                         type="button"
                         onClick={() => {
-                          const text = report.indicators.map(defangIOC).join('\n');
-                          void navigator.clipboard.writeText(text);
-                          toast.success('Copied defanged IOCs (safe to share).');
+                          void navigator.clipboard.writeText(
+                            report.indicators.map(defangIOC).join('\n'),
+                          );
+                          toast.success('Copied defanged indicators.');
                         }}
-                        className="text-[10px] font-mono text-[#08BDBA] hover:underline uppercase"
+                        className="text-[12px] font-medium text-[var(--accent-text)] hover:underline"
                       >
-                        Copy Defanged
+                        Copy defanged
                       </button>
                     )}
                   </div>
                   {report.indicators.length > 0 ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    <div className="flex flex-wrap gap-1.5">
                       {report.indicators.map((ioc, i) => (
-                        <div
+                        <span
                           key={`${ioc}-${i}`}
                           title={defangIOC(ioc)}
-                          className="px-2.5 py-1 bg-[#0B0F14] border border-[#1C2430] font-mono text-[11px] text-[#08BDBA] break-all"
+                          className="px-2.5 py-1 rounded-[var(--radius-active)] bg-[var(--bg-input)] border border-[var(--border-subtle)] font-mono text-[11px] text-[var(--accent-secondary)] break-all"
                         >
                           {defangIOC(ioc)}
-                        </div>
+                        </span>
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs font-mono text-[#5C6A7B]">No IOCs matched.</p>
+                    <p className="text-[12px] text-[var(--text-muted)]">
+                      No indicators matched.
+                    </p>
                   )}
                 </div>
 
                 {report.mitreTechniques && report.mitreTechniques.length > 0 && (
                   <div>
-                    <div className="soc-label mb-1.5">MITRE ATT&amp;CK Mapping</div>
-                    <div className="border border-[#26303D] divide-y divide-[#1C2430] bg-[#0B0F14]">
+                    <div className="ui-label mb-2">MITRE ATT&amp;CK mapping</div>
+                    <div className="rounded-[var(--radius-active)] border border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)] bg-[var(--bg-input)]">
                       {report.mitreTechniques.map((m) => (
                         <div
                           key={m.techniqueId}
-                          className="px-3 py-1.5 flex items-center justify-between gap-2 text-[11px]"
+                          className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-[12px]"
                         >
-                          <span className="text-[#E6EBF1]">
-                            <span className="font-mono font-semibold text-[#4589FF]">
+                          <span className="text-[var(--text-primary)]">
+                            <span className="font-mono font-medium text-[var(--accent-text)]">
                               {m.techniqueId}
                             </span>{' '}
                             {m.techniqueName}
                           </span>
-                          <span className="font-mono text-[10px] text-[#7E8B9B] uppercase shrink-0">
+                          <span className="text-[11px] text-[var(--text-muted)] shrink-0">
                             {m.tactic}
                           </span>
                         </div>
@@ -466,16 +464,16 @@ export default function AnalyzerPage() {
                 )}
 
                 <div>
-                  <div className="soc-label mb-1.5">Recommended Response</div>
-                  <div className="p-3 bg-[#0F62FE]/10 border border-[#0F62FE]/30 text-xs text-[#C7DCFF] leading-relaxed">
+                  <div className="ui-label mb-1.5">Recommended action</div>
+                  <div className="p-3.5 rounded-[var(--radius-active)] bg-[var(--accent-soft)] text-[13px] text-[var(--text-primary)] leading-relaxed">
                     {report.recommendation}
                   </div>
                 </div>
 
-                <div className="p-2.5 bg-[#0B0F14] border border-[#26303D] flex items-center justify-between gap-2">
+                <div className="p-3 rounded-[var(--radius-active)] bg-[var(--bg-input)] border border-[var(--border-subtle)] flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="soc-label">SHA-256 Evidence Digest</div>
-                    <p className="font-mono text-[10px] text-[#42BE65] break-all mt-0.5">
+                    <div className="text-[11px] text-[var(--text-muted)]">SHA-256 digest</div>
+                    <p className="font-mono text-[11px] text-[var(--success-text)] break-all mt-0.5">
                       {report.sha256}
                     </p>
                   </div>
@@ -483,24 +481,27 @@ export default function AnalyzerPage() {
                     type="button"
                     onClick={() => {
                       void navigator.clipboard.writeText(report.sha256);
-                      toast.success('SHA-256 copied.');
+                      toast.success('Copied SHA-256 digest.');
                     }}
-                    className="h-7 px-2.5 border border-[#384658] bg-[#181F29] text-[10px] font-mono text-[#D0D8E2] hover:text-white shrink-0"
+                    className="ui-btn-secondary h-7 px-2.5 text-[11px] shrink-0"
                   >
-                    COPY
+                    Copy
                   </button>
                 </div>
 
                 {savedCaseId && (
-                  <div className="flex items-center justify-between pt-2 border-t border-[#26303D] text-xs font-mono">
-                    <span className="text-[#7E8B9B]">
-                      LOGGED AS <span className="text-white">{savedCaseId}</span>
+                  <div className="flex items-center justify-between pt-3 border-t border-[var(--border-subtle)] text-[12px]">
+                    <span className="text-[var(--text-muted)]">
+                      Saved to docket as{' '}
+                      <span className="font-mono text-[var(--text-primary)] font-medium">
+                        {savedCaseId}
+                      </span>
                     </span>
                     <Link
                       href={`/cases?id=${encodeURIComponent(savedCaseId)}`}
-                      className="text-[#4589FF] hover:text-white uppercase"
+                      className="font-medium text-[var(--accent-text)] hover:underline"
                     >
-                      Open Case Inspector →
+                      Open case →
                     </Link>
                   </div>
                 )}

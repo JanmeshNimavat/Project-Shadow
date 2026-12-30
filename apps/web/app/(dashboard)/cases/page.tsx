@@ -147,7 +147,7 @@ function CasesContent() {
   const handleCreateCase = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim()) {
-      toast.error('Case title / vector is required.');
+      toast.error('Case title is required.');
       return;
     }
     const iocs = extractIOCs(newDetails);
@@ -178,39 +178,39 @@ function CasesContent() {
     if (!selectedCase || !noteInput.trim()) return;
     await addCaseNote(selectedCase.id, noteInput);
     setNoteInput('');
-    toast.success('Note logged & hash-chained.');
+    toast.success('Note added and hash-chained.');
   };
 
   const severityBadge = (c: ThreatClassification) => {
-    if (c === 'Malicious') return 'bg-[#DA1E28]/15 text-[#FA4D56] border-[#DA1E28]/50';
-    if (c === 'Suspicious') return 'bg-[#FF832B]/15 text-[#FF9D57] border-[#FF832B]/50';
-    return 'bg-[#24A148]/15 text-[#42BE65] border-[#24A148]/50';
+    if (c === 'Malicious') return 'ui-badge ui-badge-danger';
+    if (c === 'Suspicious') return 'ui-badge ui-badge-warning';
+    return 'ui-badge ui-badge-success';
+  };
+
+  const severityDot = (c: ThreatClassification) => {
+    if (c === 'Malicious') return 'bg-[var(--danger)]';
+    if (c === 'Suspicious') return 'bg-[var(--warning)]';
+    return 'bg-[var(--success)]';
   };
 
   const statusBadge = (status: CaseStatus) => {
-    if (status === 'Investigating') return 'border-[#DA1E28]/50 text-[#FA4D56] bg-[#DA1E28]/10';
-    if (status === 'Open') return 'border-[#FF832B]/50 text-[#FF9D57] bg-[#FF832B]/10';
-    if (status === 'Contained') return 'border-[#0F62FE]/50 text-[#4589FF] bg-[#0F62FE]/10';
-    return 'border-[#384658] text-[#9AA6B5] bg-[#181F29]';
+    if (status === 'Investigating') return 'ui-badge ui-badge-danger';
+    if (status === 'Open') return 'ui-badge ui-badge-warning';
+    if (status === 'Contained') return 'ui-badge ui-badge-info';
+    return 'ui-badge ui-badge-neutral';
   };
 
   return (
-    <div className="space-y-4 pb-8">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-3 border-b border-[#26303D]">
+    <div className="space-y-6 pb-8">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-          <h1 className="text-lg font-semibold tracking-tight text-white">
-            Case Docket
-          </h1>
-          <p className="text-[11px] font-mono text-[#7E8B9B] mt-0.5 tabular">
-            SHOWING {filteredThreats.length} OF {threats.length} RECORD(S) · CLICK ROW TO INSPECT
+          <h1 className="ui-page-title">Case Docket</h1>
+          <p className="ui-page-subtitle tabular">
+            Showing {filteredThreats.length} of {threats.length} case{threats.length === 1 ? '' : 's'}. Click any row to inspect or update.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2 no-print">
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="h-8 px-3 bg-[#12171F] hover:bg-[#181F29] text-[#D0D8E2] border border-[#384658] text-[11px] font-mono uppercase tracking-[0.06em] rounded-[2px]"
-          >
+        <div className="flex items-center gap-2 no-print">
+          <button type="button" onClick={handleExportCsv} className="ui-btn-secondary">
             Export CSV
           </button>
           <button
@@ -222,44 +222,47 @@ function CasesContent() {
               });
               setShowNewModal(true);
             }}
-            className="h-8 px-3.5 bg-[#0F62FE] hover:bg-[#0353E9] text-white text-[11px] font-mono font-semibold uppercase tracking-[0.06em] rounded-[2px]"
+            className="ui-btn-primary"
           >
-            + New Case File
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+            </svg>
+            New case
           </button>
         </div>
       </div>
 
-      {/* Dense Queue Panel */}
-      <div className="soc-panel overflow-hidden">
-        <div className="p-3 border-b border-[#26303D] bg-[#181F29] flex flex-col md:flex-row gap-2 no-print">
+      {/* Filters + Table */}
+      <div className="ui-card overflow-hidden">
+        <div className="p-4 border-b border-[var(--border-subtle)] flex flex-col md:flex-row gap-2.5 no-print">
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter by Case ID, vector, IOC, SHA-256, assignee..."
-            className="flex-1 h-8 bg-[#0B0F14] border border-[#26303D] rounded-[2px] px-3 text-xs font-mono text-white focus:outline-none focus:border-[#0F62FE]"
+            placeholder="Filter by ID, summary, IOC, hash, or owner..."
+            className="ui-input flex-1"
           />
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <select
               aria-label="Filter by status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as 'All' | CaseStatus)}
-              className="h-8 bg-[#0B0F14] border border-[#26303D] rounded-[2px] px-2.5 text-[11px] font-mono text-[#D0D8E2]"
+              className="ui-select"
             >
-              <option value="All">STATUS: ALL</option>
+              <option value="All">All statuses</option>
               {STATUSES.map((s) => (
-                <option key={s} value={s}>{s.toUpperCase()}</option>
+                <option key={s} value={s}>{s}</option>
               ))}
             </select>
             <select
               aria-label="Filter by severity"
               value={severityFilter}
               onChange={(e) => setSeverityFilter(e.target.value as 'All' | ThreatClassification)}
-              className="h-8 bg-[#0B0F14] border border-[#26303D] rounded-[2px] px-2.5 text-[11px] font-mono text-[#D0D8E2]"
+              className="ui-select"
             >
-              <option value="All">SEVERITY: ALL</option>
+              <option value="All">All severities</option>
               {SEVERITIES.map((s) => (
-                <option key={s} value={s}>{s.toUpperCase()}</option>
+                <option key={s} value={s}>{s}</option>
               ))}
             </select>
             <select
@@ -268,37 +271,44 @@ function CasesContent() {
               onChange={(e) =>
                 setSortBy(e.target.value as 'newest' | 'oldest' | 'score' | 'severity')
               }
-              className="h-8 bg-[#0B0F14] border border-[#26303D] rounded-[2px] px-2.5 text-[11px] font-mono text-[#D0D8E2]"
+              className="ui-select"
             >
-              <option value="newest">SORT: NEWEST</option>
-              <option value="oldest">SORT: OLDEST</option>
-              <option value="severity">SORT: SEVERITY</option>
-              <option value="score">SORT: SCORE</option>
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="severity">Highest severity</option>
+              <option value="score">Highest score</option>
             </select>
           </div>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="ui-table">
             <thead>
-              <tr className="bg-[#0E131A] border-b border-[#26303D] text-[10px] font-mono uppercase tracking-[0.08em] text-[#7E8B9B]">
-                <th className="px-3 py-2 font-semibold">Case ID</th>
-                <th className="px-3 py-2 font-semibold">Severity</th>
-                <th className="px-3 py-2 font-semibold">Score</th>
-                <th className="px-3 py-2 font-semibold">Threat Vector</th>
-                <th className="px-3 py-2 font-semibold">IOCs</th>
-                <th className="px-3 py-2 font-semibold">Owner</th>
-                <th className="px-3 py-2 font-semibold">Status</th>
-                <th className="px-3 py-2 font-semibold text-right no-print">Inspect</th>
+              <tr>
+                <th>Case ID</th>
+                <th>Severity</th>
+                <th>Score</th>
+                <th>Summary</th>
+                <th>IOCs</th>
+                <th>Owner</th>
+                <th>Status</th>
+                <th className="text-right no-print">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#1C2430] text-xs">
+            <tbody>
               {filteredThreats.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center font-mono text-xs text-[#7E8B9B]">
-                    {threats.length === 0
-                      ? 'NO CASES IN QUEUE — ANALYZE AN ARTIFACT OR CREATE A CASE'
-                      : 'NO RECORDS MATCH CURRENT FILTER'}
+                  <td colSpan={8} className="py-14 text-center">
+                    <p className="text-[13px] font-medium text-[var(--text-primary)]">
+                      {threats.length === 0
+                        ? 'No cases recorded yet'
+                        : 'No cases match your filters'}
+                    </p>
+                    <p className="text-[12px] text-[var(--text-muted)] mt-1">
+                      {threats.length === 0
+                        ? 'Analyze an artifact or click "New case" to start tracking.'
+                        : 'Try clearing your search text or changing the status filter.'}
+                    </p>
                   </td>
                 </tr>
               ) : (
@@ -306,52 +316,51 @@ function CasesContent() {
                   <tr
                     key={threat.id}
                     onClick={() => setSelectedId(threat.id)}
-                    className={`hover:bg-[#181F29] transition-colors cursor-pointer ${
-                      selectedId === threat.id ? 'bg-[#0F62FE]/10' : ''
+                    className={`cursor-pointer ${
+                      selectedId === threat.id ? 'bg-[var(--accent-soft)]' : ''
                     }`}
                   >
-                    <td className="px-3 py-2.5 whitespace-nowrap font-mono text-[#E6EBF1]">
+                    <td className="whitespace-nowrap font-mono text-[12px] text-[var(--text-primary)]">
                       <span className="inline-flex items-center gap-1.5">
                         {threat.id}
                         {threat.analysisSource === 'simulation' && (
-                          <span className="px-1 text-[9px] font-mono bg-[#222B38] text-[#A8B3C2] border border-[#384658]">
-                            SIM
+                          <span className="px-1.5 py-0.5 text-[10px] font-sans font-medium rounded-full bg-[var(--bg-hover)] text-[var(--text-secondary)]">
+                            Sample
                           </span>
                         )}
                       </span>
                     </td>
-                    <td className="px-3 py-2.5 whitespace-nowrap">
-                      <span className={`px-1.5 py-0.5 text-[10px] font-mono uppercase font-semibold border rounded-[2px] ${severityBadge(threat.classification)}`}>
+                    <td className="whitespace-nowrap">
+                      <span className={severityBadge(threat.classification)}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${severityDot(threat.classification)}`} />
                         {threat.classification}
                       </span>
                     </td>
-                    <td className="px-3 py-2.5 whitespace-nowrap font-mono text-[11px] tabular text-[#D0D8E2]">
+                    <td className="whitespace-nowrap font-mono text-[12px] tabular text-[var(--text-secondary)]">
                       {threat.confidenceScore}%
                     </td>
-                    <td className="px-3 py-2.5 text-[#D0D8E2] max-w-[220px] truncate">
+                    <td className="max-w-[240px] truncate text-[var(--text-primary)] font-medium">
                       {threat.threatType}
                     </td>
-                    <td className="px-3 py-2.5 whitespace-nowrap font-mono text-[11px] tabular text-[#08BDBA]">
+                    <td className="whitespace-nowrap font-mono text-[12px] tabular text-[var(--accent-secondary)]">
                       {threat.indicators.length}
                     </td>
-                    <td className="px-3 py-2.5 whitespace-nowrap text-[#9AA6B5]">
+                    <td className="whitespace-nowrap text-[var(--text-secondary)]">
                       {threat.assignee}
                     </td>
-                    <td className="px-3 py-2.5 whitespace-nowrap">
-                      <span className={`px-1.5 py-0.5 text-[10px] font-mono uppercase border rounded-[2px] ${statusBadge(threat.status)}`}>
-                        {threat.status}
-                      </span>
+                    <td className="whitespace-nowrap">
+                      <span className={statusBadge(threat.status)}>{threat.status}</span>
                     </td>
-                    <td className="px-3 py-2.5 whitespace-nowrap text-right no-print">
+                    <td className="whitespace-nowrap text-right no-print">
                       <button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           setSelectedId(threat.id);
                         }}
-                        className="text-[11px] font-mono uppercase text-[#4589FF] hover:text-white"
+                        className="text-[12px] font-medium text-[var(--accent-text)] hover:underline"
                       >
-                        Open
+                        Inspect
                       </button>
                     </td>
                   </tr>
@@ -362,25 +371,28 @@ function CasesContent() {
         </div>
       </div>
 
-      {/* Right-docked Inspector Panel */}
+      {/* Inspector Slide-Over */}
       {selectedCase && (
         <div
-          className="fixed inset-0 z-[120] bg-black/70 flex justify-end no-print"
+          className="fixed inset-0 z-[120] ui-overlay flex justify-end no-print"
           onClick={() => setSelectedId(null)}
         >
           <div
-            className="w-full max-w-2xl bg-[#0E131A] border-l border-[#384658] h-full overflow-y-auto flex flex-col"
+            className="w-full max-w-2xl bg-[var(--bg-panel)] border-l border-[var(--border-main)] h-full overflow-y-auto flex flex-col shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-3.5 bg-[#181F29] border-b border-[#26303D] flex items-start justify-between gap-3 sticky top-0 z-10">
+            <div className="px-6 py-4 border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] flex items-start justify-between gap-3 sticky top-0 z-10">
               <div className="min-w-0">
-                <div className="flex items-center gap-2 font-mono text-[11px]">
-                  <span className="text-[#4589FF] font-semibold">{selectedCase.id}</span>
-                  <span className={`px-1.5 py-0.5 text-[9px] uppercase font-bold border ${severityBadge(selectedCase.classification)}`}>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[12px] text-[var(--accent-text)] font-medium">
+                    {selectedCase.id}
+                  </span>
+                  <span className={severityBadge(selectedCase.classification)}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${severityDot(selectedCase.classification)}`} />
                     {selectedCase.classification}
                   </span>
                 </div>
-                <h2 className="text-base font-semibold text-white mt-1 truncate">
+                <h2 className="text-[17px] font-semibold text-[var(--text-primary)] mt-1.5 truncate">
                   {selectedCase.threatType}
                 </h2>
               </div>
@@ -388,44 +400,46 @@ function CasesContent() {
                 type="button"
                 aria-label="Close inspector"
                 onClick={() => setSelectedId(null)}
-                className="h-7 px-2 border border-[#384658] bg-[#12171F] text-xs font-mono text-[#A8B3C2] hover:text-white"
+                className="ui-close-btn"
               >
-                ESC
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
               </button>
             </div>
 
-            <div className="p-5 space-y-5 flex-1">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="p-6 space-y-6 flex-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="soc-label block mb-1">Status</label>
+                  <label className="ui-label block mb-1.5">Status</label>
                   <select
                     value={selectedCase.status}
                     onChange={(e) =>
                       void updateCaseStatus(selectedCase.id, e.target.value as CaseStatus)
                     }
-                    className="w-full h-9 bg-[#0B0F14] border border-[#26303D] px-3 text-xs font-mono text-white"
+                    className="ui-select w-full"
                   >
                     {STATUSES.map((s) => (
-                      <option key={s} value={s}>{s.toUpperCase()}</option>
+                      <option key={s} value={s}>{s}</option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="soc-label block mb-1">Assigned Owner</label>
-                  <div className="flex gap-1.5">
+                  <label className="ui-label block mb-1.5">Owner</label>
+                  <div className="flex gap-2">
                     <input
                       type="text"
                       value={assigneeDraft}
                       onChange={(e) => setAssigneeDraft(e.target.value)}
-                      className="flex-1 h-9 bg-[#0B0F14] border border-[#26303D] px-3 text-xs font-mono text-white"
+                      className="ui-input flex-1"
                     />
                     <button
                       type="button"
                       onClick={() => {
                         void assignCase(selectedCase.id, assigneeDraft);
-                        toast.success('Assignee updated.');
+                        toast.success('Owner updated.');
                       }}
-                      className="h-9 px-3 bg-[#0F62FE] text-white text-[10px] font-mono uppercase font-semibold"
+                      className="ui-btn-primary"
                     >
                       Save
                     </button>
@@ -434,22 +448,22 @@ function CasesContent() {
               </div>
 
               <div>
-                <div className="soc-label mb-1">Assessment</div>
-                <p className="p-3 bg-[#12171F] border border-[#26303D] text-xs text-[#D0D8E2] leading-relaxed">
+                <div className="ui-label mb-1.5">Assessment</div>
+                <p className="p-3.5 rounded-[var(--radius-active)] bg-[var(--bg-input)] border border-[var(--border-subtle)] text-[13px] text-[var(--text-body)] leading-relaxed">
                   {selectedCase.analysis}
                 </p>
               </div>
 
               <div>
-                <div className="soc-label mb-1">Recommended Action</div>
-                <p className="p-3 bg-[#0F62FE]/10 border border-[#0F62FE]/30 text-xs text-[#C7DCFF] leading-relaxed">
+                <div className="ui-label mb-1.5">Recommended action</div>
+                <p className="p-3.5 rounded-[var(--radius-active)] bg-[var(--accent-soft)] text-[13px] text-[var(--text-primary)] leading-relaxed">
                   {selectedCase.recommendation}
                 </p>
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <div className="soc-label">Indicators ({selectedCase.indicators.length})</div>
+                <div className="flex items-center justify-between mb-2">
+                  <div className="ui-label">Indicators ({selectedCase.indicators.length})</div>
                   {selectedCase.indicators.length > 0 && (
                     <button
                       type="button"
@@ -459,42 +473,44 @@ function CasesContent() {
                         );
                         toast.success('Copied defanged IOCs.');
                       }}
-                      className="text-[10px] font-mono text-[#08BDBA] hover:underline uppercase"
+                      className="text-[12px] font-medium text-[var(--accent-text)] hover:underline"
                     >
-                      Copy Defanged
+                      Copy defanged
                     </button>
                   )}
                 </div>
                 {selectedCase.indicators.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  <div className="flex flex-wrap gap-1.5">
                     {selectedCase.indicators.map((ioc, i) => (
-                      <div
+                      <span
                         key={`${ioc}-${i}`}
-                        className="px-2.5 py-1 bg-[#0B0F14] border border-[#1C2430] font-mono text-[11px] text-[#08BDBA] break-all"
+                        className="px-2.5 py-1 rounded-[var(--radius-active)] bg-[var(--bg-input)] border border-[var(--border-subtle)] font-mono text-[11px] text-[var(--accent-secondary)] break-all"
                       >
                         {defangIOC(ioc)}
-                      </div>
+                      </span>
                     ))}
                   </div>
                 ) : (
-                  <span className="text-xs font-mono text-[#5C6A7B]">None extracted.</span>
+                  <span className="text-[12px] text-[var(--text-muted)]">None extracted.</span>
                 )}
               </div>
 
               {selectedCase.mitreTechniques && selectedCase.mitreTechniques.length > 0 && (
                 <div>
-                  <div className="soc-label mb-1">MITRE ATT&amp;CK Techniques</div>
-                  <div className="border border-[#26303D] divide-y divide-[#1C2430] bg-[#0B0F14]">
+                  <div className="ui-label mb-2">MITRE ATT&amp;CK techniques</div>
+                  <div className="rounded-[var(--radius-active)] border border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)] bg-[var(--bg-input)]">
                     {selectedCase.mitreTechniques.map((m) => (
                       <div
                         key={m.techniqueId}
-                        className="px-3 py-1.5 flex items-center justify-between gap-2 text-[11px]"
+                        className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-[12px]"
                       >
-                        <span className="text-[#E6EBF1]">
-                          <span className="font-mono font-semibold text-[#4589FF]">{m.techniqueId}</span>{' '}
+                        <span className="text-[var(--text-primary)]">
+                          <span className="font-mono font-medium text-[var(--accent-text)]">
+                            {m.techniqueId}
+                          </span>{' '}
                           {m.techniqueName}
                         </span>
-                        <span className="font-mono text-[10px] text-[#7E8B9B] uppercase shrink-0">
+                        <span className="text-[11px] text-[var(--text-muted)] shrink-0">
                           {m.tactic}
                         </span>
                       </div>
@@ -505,51 +521,51 @@ function CasesContent() {
 
               {selectedCase.sha256 && (
                 <div>
-                  <div className="soc-label mb-1">Artifact SHA-256</div>
-                  <p className="font-mono text-[10px] text-[#42BE65] bg-[#0B0F14] border border-[#26303D] p-2.5 break-all">
+                  <div className="ui-label mb-1.5">Artifact SHA-256</div>
+                  <p className="font-mono text-[11px] text-[var(--success-text)] bg-[var(--bg-input)] border border-[var(--border-subtle)] rounded-[var(--radius-active)] p-3 break-all">
                     {selectedCase.sha256}
                   </p>
                 </div>
               )}
 
-              <div className="border-t border-[#26303D] pt-4 space-y-2.5">
-                <div className="soc-label">Analyst Log Notes ({selectedCase.notes.length})</div>
+              <div className="border-t border-[var(--border-subtle)] pt-5 space-y-3">
+                <div className="ui-label">Analyst notes ({selectedCase.notes.length})</div>
                 <div className="space-y-2 max-h-48 overflow-y-auto">
                   {selectedCase.notes.map((n) => (
-                    <div key={n.id} className="p-2.5 bg-[#12171F] border border-[#26303D] text-xs">
-                      <div className="flex justify-between text-[10px] font-mono text-[#7E8B9B] mb-1">
-                        <span className="text-[#D0D8E2]">{n.author}</span>
-                        <span>
+                    <div
+                      key={n.id}
+                      className="p-3 rounded-[var(--radius-active)] bg-[var(--bg-input)] border border-[var(--border-subtle)] text-[13px]"
+                    >
+                      <div className="flex justify-between text-[11px] text-[var(--text-muted)] mb-1">
+                        <span className="font-medium text-[var(--text-secondary)]">{n.author}</span>
+                        <span className="font-mono">
                           {formatDateTime(n.timestamp, clockSettings)}{' '}
                           {getTzShortLabel(new Date(n.timestamp), clockSettings.timezone)}
                         </span>
                       </div>
-                      <p className="text-[#C2CCD8]">{n.text}</p>
+                      <p className="text-[var(--text-body)]">{n.text}</p>
                     </div>
                   ))}
                   {selectedCase.notes.length === 0 && (
-                    <p className="text-xs font-mono text-[#5C6A7B]">No analyst notes recorded.</p>
+                    <p className="text-[12px] text-[var(--text-muted)]">No notes yet.</p>
                   )}
                 </div>
-                <form onSubmit={(e) => void handleAddNote(e)} className="flex gap-1.5">
+                <form onSubmit={(e) => void handleAddNote(e)} className="flex gap-2">
                   <input
                     type="text"
                     value={noteInput}
                     onChange={(e) => setNoteInput(e.target.value)}
-                    placeholder="Append forensic finding..."
-                    className="flex-1 h-8 bg-[#0B0F14] border border-[#26303D] px-3 text-xs font-mono text-white"
+                    placeholder="Add investigation note..."
+                    className="ui-input flex-1"
                   />
-                  <button
-                    type="submit"
-                    className="h-8 px-3 bg-[#0F62FE] text-white text-[10px] font-mono uppercase font-semibold"
-                  >
-                    Log
+                  <button type="submit" className="ui-btn-primary">
+                    Add note
                   </button>
                 </form>
               </div>
             </div>
 
-            <div className="px-5 py-3 bg-[#12171F] border-t border-[#26303D] flex flex-wrap items-center justify-between gap-2 sticky bottom-0">
+            <div className="px-6 py-3.5 bg-[var(--bg-sidebar)] border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 sticky bottom-0">
               <div className="flex gap-2">
                 <button
                   type="button"
@@ -558,15 +574,12 @@ function CasesContent() {
                     void appendCustodyLog(selectedCase.id, 'Exported', 'Exported case record JSON.');
                     toast.success(`Exported ${selectedCase.id}.json`);
                   }}
-                  className="h-8 px-3 bg-[#181F29] border border-[#384658] text-[11px] font-mono text-[#E6EBF1] hover:bg-[#222B38]"
+                  className="ui-btn-secondary h-8 text-[12px]"
                 >
                   Export JSON
                 </button>
-                <Link
-                  href="/evidence"
-                  className="h-8 px-3 bg-[#181F29] border border-[#384658] text-[11px] font-mono text-[#4589FF] flex items-center hover:bg-[#222B38]"
-                >
-                  Custody Chain →
+                <Link href="/evidence" className="ui-btn-secondary h-8 text-[12px] text-[var(--accent-text)]">
+                  Custody chain →
                 </Link>
               </div>
               {confirmDeleteId === selectedCase.id ? (
@@ -579,14 +592,14 @@ function CasesContent() {
                       setSelectedId(null);
                       toast.success('Case deleted.');
                     }}
-                    className="h-8 px-3 bg-[#DA1E28] text-white text-[11px] font-mono uppercase font-bold"
+                    className="ui-btn-danger h-8 text-[12px]"
                   >
-                    Confirm
+                    Confirm delete
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmDeleteId(null)}
-                    className="h-8 px-3 bg-[#181F29] border border-[#384658] text-[11px] font-mono text-[#D0D8E2]"
+                    className="ui-btn-secondary h-8 text-[12px]"
                   >
                     Cancel
                   </button>
@@ -595,9 +608,9 @@ function CasesContent() {
                 <button
                   type="button"
                   onClick={() => setConfirmDeleteId(selectedCase.id)}
-                  className="h-8 px-3 bg-[#DA1E28]/10 border border-[#DA1E28]/40 text-[#FA4D56] text-[11px] font-mono uppercase hover:bg-[#DA1E28]/20"
+                  className="ui-btn-danger h-8 text-[12px]"
                 >
-                  Delete
+                  Delete case
                 </button>
               )}
             </div>
@@ -608,45 +621,48 @@ function CasesContent() {
       {/* New Case Modal */}
       {showNewModal && (
         <div
-          className="fixed inset-0 z-[120] bg-black/75 flex items-center justify-center p-4 no-print"
+          className="fixed inset-0 z-[120] ui-overlay flex items-center justify-center p-4 no-print"
           onClick={() => setShowNewModal(false)}
         >
           <form
             onSubmit={(e) => void handleCreateCase(e)}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-[#0E131A] border border-[#384658] flex flex-col"
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto ui-modal flex flex-col"
           >
-            <div className="px-5 py-3 bg-[#181F29] border-b border-[#26303D] flex justify-between items-center">
-              <h2 className="text-xs font-mono font-semibold uppercase tracking-[0.08em] text-white">
-                Create New Case File
+            <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex justify-between items-center">
+              <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+                New case file
               </h2>
               <button
                 type="button"
+                aria-label="Close modal"
                 onClick={() => setShowNewModal(false)}
-                className="text-xs font-mono text-[#7E8B9B] hover:text-white"
+                className="ui-close-btn"
               >
-                ESC
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
               </button>
             </div>
-            <div className="p-5 space-y-3">
+            <div className="p-5 space-y-4">
               <div>
-                <label className="soc-label block mb-1">Case Title / Vector *</label>
+                <label className="ui-label block mb-1.5">Title</label>
                 <input
                   type="text"
                   required
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="e.g., UPI Credential Harvesting Campaign"
-                  className="w-full h-9 bg-[#0B0F14] border border-[#26303D] px-3 text-xs text-white focus:outline-none focus:border-[#0F62FE]"
+                  placeholder="e.g., Credential harvesting campaign"
+                  className="ui-input w-full"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="soc-label block mb-1">Artifact Type</label>
+                  <label className="ui-label block mb-1.5">Source type</label>
                   <select
                     value={newType}
                     onChange={(e) => setNewType(e.target.value as ArtifactType)}
-                    className="w-full h-9 bg-[#0B0F14] border border-[#26303D] px-2.5 text-xs font-mono text-white"
+                    className="ui-select w-full"
                   >
                     {ARTIFACT_TYPES.map((t) => (
                       <option key={t} value={t}>{t}</option>
@@ -654,79 +670,72 @@ function CasesContent() {
                   </select>
                 </div>
                 <div>
-                  <label className="soc-label block mb-1">Severity</label>
+                  <label className="ui-label block mb-1.5">Severity</label>
                   <select
                     value={newSeverity}
                     onChange={(e) => setNewSeverity(e.target.value as ThreatClassification)}
-                    className="w-full h-9 bg-[#0B0F14] border border-[#26303D] px-2.5 text-xs font-mono text-white"
+                    className="ui-select w-full"
                   >
                     {SEVERITIES.map((s) => (
-                      <option key={s} value={s}>{s.toUpperCase()}</option>
+                      <option key={s} value={s}>{s}</option>
                     ))}
                   </select>
                 </div>
               </div>
               <div>
-                <label className="soc-label block mb-1">Owner / Badge ID</label>
+                <label className="ui-label block mb-1.5">Owner</label>
                 <input
                   type="text"
                   value={newAssignee}
                   onChange={(e) => setNewAssignee(e.target.value)}
-                  placeholder="Optional (defaults to Unassigned)"
-                  className="w-full h-9 bg-[#0B0F14] border border-[#26303D] px-3 text-xs font-mono text-white"
+                  placeholder="Analyst name or ID (optional)"
+                  className="ui-input w-full"
                 />
               </div>
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="soc-label">Incident Date, Time &amp; Timezone</label>
-                  <button
-                    type="button"
-                    onClick={() => setUseCustomIncidentTime((v) => !v)}
-                    className={`px-2 py-0.5 text-[9px] font-mono uppercase border ${
-                      useCustomIncidentTime
-                        ? 'bg-[#0F62FE]/20 border-[#0F62FE] text-[#4589FF]'
-                        : 'bg-[#12171F] border-[#384658] text-[#9AA6B5]'
-                    }`}
-                  >
-                    {useCustomIncidentTime ? 'Custom Selected' : 'Now (Click to Pick)'}
-                  </button>
-                </div>
-                {useCustomIncidentTime && (
-                  <div className="p-2.5 bg-[#12171F] border border-[#26303D]">
-                    <DateTimeTimezonePicker
-                      value={incidentTimeVal}
-                      onChange={setIncidentTimeVal}
-                      hour12={clockSettings.hour12}
-                      dateFormat={clockSettings.dateFormat}
-                      compact
-                    />
-                  </div>
-                )}
-              </div>
-              <div>
-                <label className="soc-label block mb-1">Evidence Payload (Auto SHA-256 + IOC Extract)</label>
+                <label className="ui-label block mb-1.5">Details &amp; indicators</label>
                 <textarea
                   rows={4}
                   value={newDetails}
                   onChange={(e) => setNewDetails(e.target.value)}
-                  placeholder="Paste URLs, IPs, domains, hashes, or incident summary..."
-                  className="w-full bg-[#070A0E] border border-[#26303D] p-3 text-xs font-mono text-white resize-none"
+                  placeholder="Paste context, IPs, domains, hashes, or URLs. IOCs are extracted automatically."
+                  className="ui-textarea w-full resize-none"
                 />
               </div>
+              <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="ui-label">Incident timestamp</span>
+                  <button
+                    type="button"
+                    onClick={() => setUseCustomIncidentTime((v) => !v)}
+                    className={`ui-btn-secondary h-7 px-2.5 text-[11px] ${
+                      useCustomIncidentTime ? 'border-[var(--accent)] text-[var(--accent-text)]' : ''
+                    }`}
+                  >
+                    {useCustomIncidentTime ? 'Using custom time' : 'Current time'}
+                  </button>
+                </div>
+                {useCustomIncidentTime && (
+                  <DateTimeTimezonePicker
+                    value={incidentTimeVal}
+                    onChange={setIncidentTimeVal}
+                    hour12={clockSettings.hour12}
+                    dateFormat={clockSettings.dateFormat}
+                    compact
+                  />
+                )}
+              </div>
             </div>
-            <div className="px-5 py-3 bg-[#12171F] border-t border-[#26303D] flex justify-end gap-2">
+            <div className="px-5 py-3.5 bg-[var(--bg-sidebar)] border-t border-[var(--border-subtle)] flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowNewModal(false)}
-                className="h-8 px-4 bg-[#181F29] border border-[#384658] text-[11px] font-mono text-[#D0D8E2]"
+                className="ui-btn-secondary"
               >
                 Cancel
               </button>
-              <button
-                type="submit"
-                className="h-8 px-4 bg-[#0F62FE] text-white text-[11px] font-mono font-semibold uppercase"
-              >
-                Create Record
+              <button type="submit" className="ui-btn-primary">
+                Create case
               </button>
             </div>
           </form>
@@ -738,7 +747,13 @@ function CasesContent() {
 
 export default function CasesPage() {
   return (
-    <Suspense fallback={<div className="font-mono text-xs text-[#7E8B9B] p-6">LOADING QUEUE...</div>}>
+    <Suspense
+      fallback={
+        <div className="py-12 text-center text-[13px] text-[var(--text-muted)]">
+          Loading case docket...
+        </div>
+      }
+    >
       <CasesContent />
     </Suspense>
   );

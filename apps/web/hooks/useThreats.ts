@@ -542,9 +542,9 @@ export const useThreats = create<ThreatState>()(
     }),
     {
       name: 'aegis_threats',
-      version: 6,
+      version: 7,
       storage: createJSONStorage(() => localStorage),
-      migrate: (persisted: unknown) => {
+      migrate: (persisted: unknown, version: number) => {
         if (!persisted || typeof persisted !== 'object') {
           return {
             threats: [],
@@ -568,6 +568,10 @@ export const useThreats = create<ThreatState>()(
           rawAp?.font && LEGACY_FONT_MAP[rawAp.font]
             ? LEGACY_FONT_MAP[rawAp.font]!
             : rawAp?.font ?? DEFAULT_APPEARANCE.font;
+        const upgradedRadius =
+          version < 7 && (!rawAp?.radius || rawAp.radius === 'tactical')
+            ? 'balanced'
+            : rawAp?.radius ?? DEFAULT_APPEARANCE.radius;
         return {
           threats,
           preferences: { ...DEFAULT_PREFERENCES, ...(state.preferences ?? {}) },
@@ -577,6 +581,7 @@ export const useThreats = create<ThreatState>()(
             ...(rawAp ?? {}),
             theme: mappedTheme,
             font: mappedFont,
+            radius: upgradedRadius,
           },
           enabledPluginIds: Array.isArray(state.enabledPluginIds)
             ? state.enabledPluginIds
