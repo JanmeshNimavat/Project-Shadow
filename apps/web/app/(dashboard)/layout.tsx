@@ -16,7 +16,7 @@ export default function DashboardLayout({
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden relative pb-16 md:pb-0">
         <Topnav />
         <main className="flex-1 overflow-y-auto overflow-x-hidden">
-          <div className="max-w-[1440px] mx-auto px-4 py-5 md:px-7 md:py-6">
+          <div className="max-w-[1440px] mx-auto px-4 py-5 pb-16 md:px-7 md:py-6 md:pb-16">
             {children}
           </div>
         </main>

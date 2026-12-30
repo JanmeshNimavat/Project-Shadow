@@ -9,7 +9,9 @@ import {
   useState,
 } from 'react';
 import { toast } from 'sonner';
+import { Toaster } from 'sonner';
 import {
+  THEME_PRESETS,
   applyAppearanceToDocument,
   clampZoom,
 } from '../lib/appearance';
@@ -41,6 +43,8 @@ export function useUIOverlay() {
 export function AppearanceProvider({ children }: { children: React.ReactNode }) {
   const appearance = useThreats((s) => s.appearance);
   const setAppearance = useThreats((s) => s.setAppearance);
+  const isLightTheme =
+    THEME_PRESETS.find((t) => t.id === appearance.theme)?.isLight ?? false;
 
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -139,6 +143,20 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
       <DateTimeTimezoneModal
         open={clockOpen}
         onClose={() => setClockOpen(false)}
+      />
+      <Toaster
+        theme={isLightTheme ? 'light' : 'dark'}
+        position="bottom-right"
+        toastOptions={{
+          style: {
+            background: 'var(--bg-panel)',
+            border: '1px solid var(--border-strong)',
+            borderRadius: 'var(--radius-active)',
+            color: 'var(--text-primary)',
+            fontSize: '13px',
+            boxShadow: 'var(--shadow-overlay)',
+          },
+        }}
       />
     </UIOverlayContext.Provider>
   );

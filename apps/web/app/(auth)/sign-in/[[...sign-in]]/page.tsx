@@ -26,19 +26,19 @@ export default function Page() {
           appearance={{
             elements: {
               formButtonPrimary:
-                "bg-[#3B82F6] hover:bg-[#2563EB] text-sm font-medium rounded-lg shadow-none",
-              card: "bg-[#13161C] border border-white/10 rounded-xl shadow-2xl",
-              headerTitle: "text-[#F3F4F6] font-semibold tracking-tight",
-              headerSubtitle: "text-[#717987] text-xs",
+                "bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] text-sm font-medium rounded-[var(--radius-active)] shadow-none",
+              card: "bg-[var(--bg-panel)] border border-[var(--border-main)] rounded-[calc(var(--radius-active)+4px)] shadow-2xl",
+              headerTitle: "text-[var(--text-primary)] font-semibold tracking-tight",
+              headerSubtitle: "text-[var(--text-muted)] text-xs",
               socialButtonsBlockButton:
-                "text-[#D1D5DB] border border-white/10 bg-[#181C24] hover:bg-[#1F242E] rounded-lg",
-              dividerLine: "bg-white/10",
-              dividerText: "text-[#717987] text-xs",
-              formFieldLabel: "text-[#9CA3AF] text-xs font-medium",
+                "text-[var(--text-body)] border border-[var(--border-main)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] rounded-[var(--radius-active)]",
+              dividerLine: "bg-[var(--border-main)]",
+              dividerText: "text-[var(--text-muted)] text-xs",
+              formFieldLabel: "text-[var(--text-secondary)] text-xs font-medium",
               formFieldInput:
-                "bg-[#0D1015] border border-white/10 text-white rounded-lg focus:border-[#3B82F6]",
-              footerActionText: "text-[#717987] text-xs",
-              footerActionLink: "text-[#60A5FA] hover:underline",
+                "bg-[var(--bg-input)] border border-[var(--border-main)] text-[var(--text-primary)] rounded-[var(--radius-active)] focus:border-[var(--accent)]",
+              footerActionText: "text-[var(--text-muted)] text-xs",
+              footerActionLink: "text-[var(--accent-text)] hover:underline",
             },
           }}
         />

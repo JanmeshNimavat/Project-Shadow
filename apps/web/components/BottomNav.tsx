@@ -183,7 +183,7 @@ export function BottomNav() {
 
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 w-full h-16 bg-[var(--bg-sidebar)]/95 backdrop-blur-md border-t border-[var(--border-main)] z-[110] grid grid-cols-5 no-print"
+        className="md:hidden fixed bottom-0 left-0 w-full h-16 ui-topbar-surface backdrop-blur-md border-t border-[var(--border-main)] z-[110] grid grid-cols-5 no-print"
       >
         {PRIMARY_ITEMS.map((item) => {
           const isActive = pathname === item.href;

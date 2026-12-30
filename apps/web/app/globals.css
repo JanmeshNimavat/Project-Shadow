@@ -497,7 +497,12 @@ html[data-motion="reduced"] *::after {
   .ui-badge-info {
     color: var(--accent-text);
     background-color: var(--accent-soft);
+    border-color: var(--accent-soft);
     border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  .ui-topbar-surface {
+    background-color: var(--bg-sidebar);
+    background-color: color-mix(in srgb, var(--bg-sidebar) 92%, transparent);
   }
   .ui-badge-neutral {
     color: var(--text-secondary);
@@ -639,7 +644,8 @@ html[data-theme="daylight-slate"] .hover\:text-white:hover {
   color: var(--text-primary);
 }
 html[data-theme="daylight-slate"] .bg-\[\#0F62FE\].hover\:text-white:hover,
-html[data-theme="daylight-slate"] .hover\:bg-\[\#DA1E28\]:hover {
+html[data-theme="daylight-slate"] .hover\:bg-\[\#DA1E28\]:hover,
+html[data-theme="daylight-slate"] .ui-btn-danger:hover {
   color: #FFFFFF;
 }
 html[data-theme="daylight-slate"] .text-\[\#C7DCFF\] { color: #1E40AF; }

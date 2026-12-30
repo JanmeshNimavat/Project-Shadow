@@ -40,10 +40,21 @@ export function Topnav() {
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [searchValue, setSearchValue] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
+  const alertsRef = useRef<HTMLDivElement>(null);
+  const exportRef = useRef<HTMLDivElement>(null);
 
   const routeInfo = ROUTE_TITLES[pathname] ?? { section: 'Workspace', label: 'Console' };
 
   useEffect(() => {
+    const onMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (alertsRef.current && !alertsRef.current.contains(target)) {
+        setShowNotifications(false);
+      }
+      if (exportRef.current && !exportRef.current.contains(target)) {
+        setShowExportMenu(false);
+      }
+    };
     const onKey = (e: KeyboardEvent) => {
       if (
         e.key === '/' &&
@@ -58,8 +69,12 @@ export function Topnav() {
         setShowExportMenu(false);
       }
     };
+    window.addEventListener('mousedown', onMouseDown);
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('keydown', onKey);
+    };
   }, []);
 
   const unresolvedAlerts = threats
@@ -85,7 +100,7 @@ export function Topnav() {
       : '';
 
   return (
-    <header className="h-14 flex items-center justify-between px-4 md:px-7 bg-[var(--bg-sidebar)]/90 backdrop-blur-sm border-b border-[var(--border-subtle)] z-40 relative shrink-0 no-print gap-3">
+    <header className="h-14 flex items-center justify-between px-4 md:px-7 ui-topbar-surface backdrop-blur-sm border-b border-[var(--border-subtle)] z-40 relative shrink-0 no-print gap-3">
       {/* Left: Mobile Brand or Breadcrumb + Search */}
       <div className="flex items-center gap-4 min-w-0 flex-1">
         <Link href="/" className="md:hidden flex items-center gap-2 shrink-0">
@@ -129,7 +144,7 @@ export function Topnav() {
             title="Open Command Palette (Ctrl+K)"
             className="hidden md:inline-flex items-center absolute right-1.5 top-1/2 -translate-y-1/2 h-5 px-1.5 text-[10px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-[var(--border-main)] rounded-[4px] bg-[var(--bg-elevated)]"
           >
-            ⌘K
+            Ctrl K
           </button>
         </div>
       </div>
@@ -179,7 +194,7 @@ export function Topnav() {
         </button>
 
         {/* Alerts */}
-        <div className="relative">
+        <div className="relative" ref={alertsRef}>
           <button
             type="button"
             aria-label="Open alerts"
@@ -247,7 +262,7 @@ export function Topnav() {
         </div>
 
         {/* Export Menu */}
-        <div className="relative hidden md:block">
+        <div className="relative hidden md:block" ref={exportRef}>
           <button
             type="button"
             onClick={() => {

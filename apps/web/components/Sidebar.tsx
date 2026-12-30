@@ -176,7 +176,7 @@ export function Sidebar() {
                     } text-[13px] font-medium transition-colors ${
                       isActive
                         ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-[inset_0_0_0_1px_var(--border-main)]'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]/60'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
                     }`}
                   >
                     <span className="flex items-center gap-2.5 min-w-0">

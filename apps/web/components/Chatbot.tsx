@@ -111,6 +111,15 @@ export function Chatbot() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isTyping]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen]);
+
   const sendMessage = async (overrideText?: string) => {
     const text = (overrideText ?? inputValue).trim();
     if (!text || isTyping) return;
@@ -284,7 +293,7 @@ export function Chatbot() {
       {isOpen && (
         <div className="pointer-events-auto w-[calc(100vw-2rem)] max-w-[390px] h-[500px] max-h-[calc(100vh-140px)] ui-modal overflow-hidden flex flex-col">
           {/* Header */}
-          <div className="px-4 py-3 border-b border-[var(--border-subtle)] flex items-center justify-between shrink-0 bg-[var(--bg-elevated)]/60">
+          <div className="px-4 py-3 border-b border-[var(--border-subtle)] flex items-center justify-between shrink-0 bg-[var(--bg-elevated)]">
             <div className="flex items-center gap-2.5">
               <div className="w-6 h-6 rounded-[var(--radius-active)] bg-[var(--accent-soft)] flex items-center justify-center">
                 <span

@@ -138,7 +138,7 @@ export function AppearanceDrawer({ open, onClose }: Props) {
                     onClick={() => setAppearance({ theme: preset.id, customAccent: null })}
                     className={`p-3 rounded-[var(--radius-active)] border text-left transition-all ${
                       active
-                        ? 'bg-[var(--bg-elevated)] border-[var(--accent)] ring-1 ring-[var(--accent)]/40'
+                        ? 'bg-[var(--bg-elevated)] border-[var(--accent)] ring-1 ring-[var(--accent)]'
                         : 'bg-[var(--bg-input)] border-[var(--border-main)] hover:bg-[var(--bg-elevated)]'
                     }`}
                   >

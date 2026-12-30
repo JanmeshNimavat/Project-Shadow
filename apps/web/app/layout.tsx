@@ -1,7 +1,6 @@
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
-import { Toaster } from "sonner";
 import { AppearanceProvider } from "../components/AppearanceProvider";
 
 export const viewport: Viewport = {
@@ -75,20 +74,6 @@ export default function RootLayout({
         </head>
         <body className="font-sans bg-[var(--bg-canvas)] text-[var(--text-primary)] selection:bg-[var(--accent-soft)] selection:text-[var(--text-primary)] antialiased">
           <AppearanceProvider>{children}</AppearanceProvider>
-          <Toaster
-            theme="system"
-            position="bottom-right"
-            toastOptions={{
-              style: {
-                background: "var(--bg-panel)",
-                border: "1px solid var(--border-strong)",
-                borderRadius: "var(--radius-active)",
-                color: "var(--text-primary)",
-                fontSize: "13px",
-                boxShadow: "var(--shadow-overlay)",
-              },
-            }}
-          />
         </body>
       </html>
     </ClerkProvider>

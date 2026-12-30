@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   BUILTIN_PLUGINS,
@@ -54,6 +54,18 @@ export default function PluginsPage() {
   const [pMethod, setPMethod] = useState<'GET' | 'POST'>('POST');
   const [pInstruction, setPInstruction] = useState('');
   const importRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!activeTestPlugin && !showAddModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (activeTestPlugin) setActiveTestPlugin(null);
+        else if (showAddModal) setShowAddModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [activeTestPlugin, showAddModal]);
 
   const allPlugins = useMemo(
     () => [...customPlugins, ...BUILTIN_PLUGINS],
