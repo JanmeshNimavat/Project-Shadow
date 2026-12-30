@@ -38,7 +38,14 @@ export async function POST(request: Request) {
 
     let body: unknown;
     try {
-      body = await request.json();
+      const rawText = await request.text();
+      if (new TextEncoder().encode(rawText).byteLength > 128_000) {
+        return NextResponse.json(
+          { error: 'Request payload too large (max 128 KB).', code: 'PAYLOAD_TOO_LARGE' },
+          { status: 413 },
+        );
+      }
+      body = JSON.parse(rawText);
     } catch {
       return NextResponse.json(
         { error: 'Invalid JSON request body.', code: 'BAD_REQUEST' },
@@ -125,7 +132,7 @@ export async function POST(request: Request) {
       const isTimeout = err instanceof Error && err.name === 'TimeoutError';
       return NextResponse.json(
         {
-          error: isTimeout ? 'AI chat timed out.' : 'Unable to reach NVIDIA AI endpoint.',
+          error: isTimeout ? 'AI chat timed out.' : 'Unable to reach AI provider endpoint.',
           code: isTimeout ? 'UPSTREAM_TIMEOUT' : 'UPSTREAM_ERROR',
         },
         { status: isTimeout ? 504 : 502 },
@@ -134,7 +141,7 @@ export async function POST(request: Request) {
 
     if (!upstreamResponse.ok) {
       const errText = await upstreamResponse.text();
-      console.error('NVIDIA NIM chat error:', upstreamResponse.status, errText.slice(0, 500));
+      console.error('AI provider chat error:', upstreamResponse.status, errText.slice(0, 500));
       return NextResponse.json(
         { error: 'Upstream AI chat failed.', code: 'UPSTREAM_ERROR' },
         { status: 502 },

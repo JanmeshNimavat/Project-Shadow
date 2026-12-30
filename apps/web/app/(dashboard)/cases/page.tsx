@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useAuth, useUser } from '@clerk/nextjs';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import {
@@ -29,6 +30,13 @@ const ARTIFACT_TYPES: ArtifactType[] = [
 
 function CasesContent() {
   const searchParams = useSearchParams();
+  const { isSignedIn } = useAuth();
+  const { user } = useUser();
+  const actorName =
+    user?.fullName ||
+    user?.username ||
+    user?.primaryEmailAddress?.emailAddress ||
+    (isSignedIn ? 'Signed-in Analyst' : 'Guest Analyst');
   const {
     threats,
     clockSettings,
@@ -159,10 +167,11 @@ function CasesContent() {
       analysis: newDetails.trim() || 'Manual case opened by investigator.',
       indicators: iocs,
       recommendation: 'Complete triage, preserve forensic artifacts, and document findings in case notes.',
-      assignee: newAssignee.trim() || 'Unassigned',
+      assignee: newAssignee.trim() || undefined,
       rawArtifact: newDetails.trim() || newTitle.trim(),
       analysisSource: 'manual-entry',
       timestamp: useCustomIncidentTime ? incidentTimeVal.iso : undefined,
+      actor: actorName,
     });
     setShowNewModal(false);
     setNewTitle('');
@@ -176,7 +185,7 @@ function CasesContent() {
   const handleAddNote = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCase || !noteInput.trim()) return;
-    await addCaseNote(selectedCase.id, noteInput);
+    await addCaseNote(selectedCase.id, noteInput, actorName);
     setNoteInput('');
     toast.success('Note added and hash-chained.');
   };
@@ -415,7 +424,7 @@ function CasesContent() {
                   <select
                     value={selectedCase.status}
                     onChange={(e) =>
-                      void updateCaseStatus(selectedCase.id, e.target.value as CaseStatus)
+                      void updateCaseStatus(selectedCase.id, e.target.value as CaseStatus, actorName)
                     }
                     className="ui-select w-full"
                   >
@@ -436,7 +445,7 @@ function CasesContent() {
                     <button
                       type="button"
                       onClick={() => {
-                        void assignCase(selectedCase.id, assigneeDraft);
+                        void assignCase(selectedCase.id, assigneeDraft, actorName);
                         toast.success('Owner updated.');
                       }}
                       className="ui-btn-primary"
@@ -571,7 +580,7 @@ function CasesContent() {
                   type="button"
                   onClick={() => {
                     exportThreatsJson([selectedCase], `${selectedCase.id.toLowerCase()}.json`);
-                    void appendCustodyLog(selectedCase.id, 'Exported', 'Exported case record JSON.');
+                    void appendCustodyLog(selectedCase.id, 'Exported', 'Exported case record JSON.', actorName);
                     toast.success(`Exported ${selectedCase.id}.json`);
                   }}
                   className="ui-btn-secondary h-8 text-[12px]"

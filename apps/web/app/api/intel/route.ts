@@ -85,7 +85,11 @@ export async function GET(request: Request) {
           cache: 'no-store',
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const xml = await res.text();
+        const feedBytes = Number(res.headers.get('content-length') ?? '0');
+        if (Number.isFinite(feedBytes) && feedBytes > 2_000_000) {
+          throw new Error('Feed response exceeded 2 MB safety limit');
+        }
+        const xml = (await res.text()).slice(0, 2_000_000);
         const parsed = await parser.parseString(xml);
         const items = (parsed.items ?? []).slice(0, 12);
         for (const item of items) {

@@ -157,6 +157,17 @@ export function Chatbot() {
           ]);
           return;
         }
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `${Date.now()}-unknown-cmd`,
+            sender: 'ai',
+            text: `Unknown or disabled command "${cmd}". Available commands: ${enabledPlugins.map((p) => p.slashCommand).join(', ') || 'none'}.`,
+            timestamp: new Date().toISOString(),
+            source: 'local',
+          },
+        ]);
+        return;
       }
 
       const cvePlugin = enabledPlugins.find((p) => p.id === 'cve-lookup');

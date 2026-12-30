@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from 'react';
+import { useAuth, useUser } from '@clerk/nextjs';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import {
@@ -20,6 +21,13 @@ const CUSTODY_ACTIONS: CustodyAction[] = [
 ];
 
 export default function EvidencePage() {
+  const { isSignedIn } = useAuth();
+  const { user } = useUser();
+  const actorName =
+    user?.fullName ||
+    user?.username ||
+    user?.primaryEmailAddress?.emailAddress ||
+    (isSignedIn ? 'Signed-in Analyst' : 'Guest Analyst');
   const { threats, clockSettings, addThreat, addEvidenceToCase, appendCustodyLog } = useThreats();
   const [selectedCaseId, setSelectedCaseId] = useState<string>(threats[0]?.id ?? '');
   const [uploadTargetCaseId, setUploadTargetCaseId] = useState<string>('');
@@ -71,7 +79,7 @@ export default function EvidencePage() {
           sha256,
           source: 'manual-upload',
           contentPreview,
-        });
+        }, actorName);
         setSelectedCaseId(targetId);
         toast.success(`Hashed and attached ${file.name} to ${targetId}.`);
       } else {
@@ -89,6 +97,7 @@ export default function EvidencePage() {
           sizeBytes: file.size,
           sha256,
           analysisSource: 'manual-entry',
+          actor: actorName,
         });
         setSelectedCaseId(created.id);
         toast.success(`Created ${created.id} with verified SHA-256 digest.`);
@@ -159,7 +168,7 @@ export default function EvidencePage() {
     e.preventDefault();
     if (!activeCase) return;
     const note = custodyNote.trim() || `Manual action: ${custodyAction}`;
-    await appendCustodyLog(activeCase.id, custodyAction, note);
+    await appendCustodyLog(activeCase.id, custodyAction, note, actorName);
     setCustodyNote('');
     toast.success(`Logged "${custodyAction}" event.`);
   };
@@ -239,7 +248,7 @@ export default function EvidencePage() {
                     a.download = `${activeCase.id.toLowerCase()}_custody_cert.json`;
                     a.click();
                     setTimeout(() => URL.revokeObjectURL(url), 1000);
-                    void appendCustodyLog(activeCase.id, 'Exported', 'Exported Custody Certificate JSON.');
+                    void appendCustodyLog(activeCase.id, 'Exported', 'Exported Custody Certificate JSON.', actorName);
                     toast.success('Exported custody certificate.');
                   }}
                   className="ui-btn-secondary h-7 px-2.5 text-[11px]"

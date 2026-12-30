@@ -28,6 +28,9 @@ jobs:
       - name: Run shared forensic unit tests
         run: npm run test --workspace=@repo/shared
 
+      - name: Lint web app
+        run: npm run lint --workspace=web
+
       - name: Typecheck web app
         run: npm run typecheck --workspace=web
 

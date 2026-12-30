@@ -1,8 +1,11 @@
+import { lookup } from 'node:dns/promises';
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { z } from 'zod';
 import { checkRateLimit } from '../../../../lib/rateLimit';
 import {
+  isPrivateOrReservedIpv4,
+  isPrivateOrReservedIpv6,
   isSafePublicHttpsUrl,
   isValidCveId,
   isValidDomainName,
@@ -37,9 +40,18 @@ export async function POST(request: Request) {
     );
   }
 
+  const contentLength = Number(request.headers.get('content-length') ?? '0');
+  if (Number.isFinite(contentLength) && contentLength > 16_384) {
+    return NextResponse.json({ error: 'Request payload too large (max 16 KB).' }, { status: 413 });
+  }
+
   let body: unknown;
   try {
-    body = await request.json();
+    const rawText = await request.text();
+    if (new TextEncoder().encode(rawText).byteLength > 16_384) {
+      return NextResponse.json({ error: 'Request payload too large (max 16 KB).' }, { status: 413 });
+    }
+    body = JSON.parse(rawText);
   } catch {
     return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
   }
@@ -207,26 +219,62 @@ export async function POST(request: Request) {
     }
 
     try {
+      // Mitigate DNS rebinding: resolve hostname and ensure every returned IP is public.
+      const parsedHookUrl = new URL(customWebhook.endpointUrl);
+      const host = parsedHookUrl.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+      if (!/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) {
+        const records = await lookup(host, { all: true, verbatim: true });
+        if (records.length === 0) {
+          return NextResponse.json(
+            { error: 'Webhook hostname could not be resolved.' },
+            { status: 400 },
+          );
+        }
+        const hasUnsafeIp = records.some((rec) =>
+          rec.family === 6
+            ? isPrivateOrReservedIpv6(rec.address)
+            : isPrivateOrReservedIpv4(rec.address),
+        );
+        if (hasUnsafeIp) {
+          return NextResponse.json(
+            { error: 'Blocked webhook target: hostname resolved to a private or reserved address.' },
+            { status: 400 },
+          );
+        }
+      }
+
       const targetUrl =
         customWebhook.httpMethod === 'GET'
           ? `${customWebhook.endpointUrl}${customWebhook.endpointUrl.includes('?') ? '&' : '?'}q=${encodeURIComponent(input)}`
           : customWebhook.endpointUrl;
 
+      const headers: Record<string, string> = {
+        'User-Agent': 'Aegis-Custom-Plugin/1.0',
+      };
+      if (customWebhook.httpMethod === 'POST') {
+        headers['Content-Type'] = 'application/json';
+      }
+
       const res = await fetch(targetUrl, {
         method: customWebhook.httpMethod,
         redirect: 'error',
         signal: AbortSignal.timeout(8000),
-        headers: {
-          'Content-Type': 'application/json',
-          'User-Agent': 'Aegis-Custom-Plugin/1.0',
-        },
+        headers,
         body:
           customWebhook.httpMethod === 'POST'
             ? JSON.stringify({ input, source: 'aegis', timestamp: new Date().toISOString() })
             : undefined,
       });
 
-      const rawText = await res.text();
+      const respLen = Number(res.headers.get('content-length') ?? '0');
+      if (Number.isFinite(respLen) && respLen > 512_000) {
+        return NextResponse.json(
+          { error: 'Webhook response exceeded the 512 KB safety limit.' },
+          { status: 502 },
+        );
+      }
+
+      const rawText = (await res.text()).slice(0, 512_000);
       if (!res.ok) {
         return NextResponse.json(
           { error: `Webhook plugin returned HTTP ${res.status}.` },

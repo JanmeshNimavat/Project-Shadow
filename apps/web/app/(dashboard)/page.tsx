@@ -297,7 +297,7 @@ export default function Dashboard() {
             </div>
           </div>
           <div className="p-5 h-64">
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={220}>
               <BarChart data={trendData} barCategoryGap="32%">
                 <CartesianGrid
                   strokeDasharray="3 3"
