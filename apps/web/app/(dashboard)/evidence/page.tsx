@@ -110,6 +110,17 @@ export default function EvidencePage() {
   const handleVerifyChain = async (caseId: string) => {
     const target = threats.find((t) => t.id === caseId);
     if (!target) return;
+    if ((target.custodyChain ?? []).length === 0) {
+      setVerifyResults((prev) => ({
+        ...prev,
+        [caseId]: {
+          valid: false,
+          message: 'No custody events recorded yet — integrity cannot be verified.',
+        },
+      }));
+      toast.warning(`No custody events recorded for ${caseId}.`);
+      return;
+    }
     const chainCheck = await verifyCustodyChain(target.custodyChain ?? []);
 
     if (!chainCheck.valid) {

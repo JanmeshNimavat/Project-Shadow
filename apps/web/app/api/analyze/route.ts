@@ -74,7 +74,27 @@ export async function POST(request: Request) {
     }
 
     const { artifactType, content, fileName, clientSha256 } = parsedReq.data;
-    const sha256 = clientSha256?.toLowerCase() ?? (await computeSha256Hex(content));
+    const serverSha256 = await computeSha256Hex(content);
+    const isPreviewPayload =
+      content.includes('[Truncated at ') ||
+      content.startsWith('Binary File Metadata:');
+    if (
+      clientSha256 &&
+      !isPreviewPayload &&
+      clientSha256.toLowerCase() !== serverSha256
+    ) {
+      return NextResponse.json(
+        {
+          error: 'Submitted SHA-256 digest does not match artifact content.',
+          code: 'DIGEST_MISMATCH',
+        },
+        { status: 400 },
+      );
+    }
+    const sha256 =
+      clientSha256 && isPreviewPayload
+        ? clientSha256.toLowerCase()
+        : serverSha256;
 
     const aiConfig = resolveAiConfig();
     if (!aiConfig) {
@@ -114,9 +134,13 @@ export async function POST(request: Request) {
       '<\\/UNTRUSTED_ARTIFACT>',
     );
 
+    const safeFileName = fileName
+      ? fileName.replace(/[\r\n<>]/g, ' ').trim().slice(0, 200)
+      : null;
+
     const userPayload = [
       `Artifact Type: ${artifactType}`,
-      fileName ? `Filename: ${fileName}` : null,
+      safeFileName ? `Filename: ${safeFileName}` : null,
       `SHA-256: ${sha256}`,
       '<UNTRUSTED_ARTIFACT>',
       safeArtifactContent,

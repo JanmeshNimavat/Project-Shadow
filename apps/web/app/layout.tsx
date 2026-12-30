@@ -34,18 +34,23 @@ try {
         'readable': 'Verdana, "Tahoma", "Segoe UI", sans-serif'
       };
       var radii = { sharp: '0px', tactical: '4px', balanced: '8px', soft: '12px' };
-      var theme = tMap[ap.theme] || ap.theme || 'obsidian-blue';
+      var validThemes = ['obsidian-blue','abyssal-teal','daylight-slate','amber-command','emerald-matrix','slate-crimson'];
+      var validDensities = ['compact','standard','comfortable'];
+      var validPatterns = ['clean','grid','scanlines'];
+      var rawTheme = tMap[ap.theme] || ap.theme || 'obsidian-blue';
+      var theme = validThemes.indexOf(rawTheme) !== -1 ? rawTheme : 'obsidian-blue';
       var isLight = theme === 'daylight-slate';
       root.setAttribute('data-theme', theme);
       root.classList.toggle('dark', !isLight);
       root.style.colorScheme = isLight ? 'light' : 'dark';
       var fk = fMap[ap.font] || ap.font;
       if (fonts[fk]) root.style.setProperty('--font-active', fonts[fk]);
-      var rk = (ver < 7 && (!ap.radius || ap.radius === 'tactical')) ? 'balanced' : (ap.radius || 'balanced');
+      var rawRk = (ver < 7 && (!ap.radius || ap.radius === 'tactical')) ? 'balanced' : (ap.radius || 'balanced');
+      var rk = radii[rawRk] ? rawRk : 'balanced';
       root.setAttribute('data-radius', rk);
-      if (radii[rk]) root.style.setProperty('--radius-active', radii[rk]);
-      if (ap.density) root.setAttribute('data-density', ap.density);
-      if (ap.bgPattern) root.setAttribute('data-pattern', ap.bgPattern);
+      root.style.setProperty('--radius-active', radii[rk]);
+      if (validDensities.indexOf(ap.density) !== -1) root.setAttribute('data-density', ap.density);
+      if (validPatterns.indexOf(ap.bgPattern) !== -1) root.setAttribute('data-pattern', ap.bgPattern);
       if (ap.highContrast) root.setAttribute('data-contrast', 'high');
       if (ap.reducedMotion) root.setAttribute('data-motion', 'reduced');
       if (typeof ap.zoom === 'number' && ap.zoom >= 75 && ap.zoom <= 150) {

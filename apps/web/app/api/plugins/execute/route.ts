@@ -2,7 +2,7 @@ import { lookup } from 'node:dns/promises';
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { z } from 'zod';
-import { checkRateLimit } from '../../../../lib/rateLimit';
+import { checkRateLimit, getClientIp } from '../../../../lib/rateLimit';
 import {
   isPrivateOrReservedIpv4,
   isPrivateOrReservedIpv6,
@@ -30,8 +30,7 @@ function truncateJson(value: unknown, maxChars = 4000): string {
 }
 
 export async function POST(request: Request) {
-  const clientIp =
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
+  const clientIp = getClientIp(request);
   const rate = checkRateLimit(`plugin:${clientIp}`, 20, 60_000);
   if (!rate.allowed) {
     return NextResponse.json(

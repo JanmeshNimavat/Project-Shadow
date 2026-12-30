@@ -202,7 +202,7 @@ async function buildInitialRecord(input: AddThreatInput): Promise<ThreatRecord> 
       sha256,
       source: input.analysisSource ?? 'deterministic-local',
       capturedAt: timestamp,
-      contentPreview: artifactBody.slice(0, 50000),
+      // Avoid duplicating 50 KB payloads in localStorage; primary content lives on record.rawArtifact.
       integrityStatus: 'Verified',
     },
   ];

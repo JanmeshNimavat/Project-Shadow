@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import Parser from 'rss-parser';
 import { extractIOCs } from '@repo/shared';
-import { checkRateLimit } from '../../../lib/rateLimit';
+import { checkRateLimit, getClientIp } from '../../../lib/rateLimit';
 
 export type IntelItem = {
   id: string;
@@ -38,8 +38,22 @@ let lastRefreshAt = 0;
 const CACHE_TTL_MS = 5 * 60_000;
 const REFRESH_COOLDOWN_MS = 30_000;
 
+function decodeBasicEntities(text: string): string {
+  return text
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;|&#8217;|&#8216;/gi, "'")
+    .replace(/&#8220;|&#8221;/gi, '"')
+    .replace(/&nbsp;/gi, ' ');
+}
+
 function stripHtml(text: string): string {
-  return text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 320);
+  return decodeBasicEntities(text.replace(/<[^>]+>/g, ' '))
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 320);
 }
 
 function isSafeHttpUrl(url: string): boolean {
@@ -52,8 +66,7 @@ function isSafeHttpUrl(url: string): boolean {
 }
 
 export async function GET(request: Request) {
-  const clientIp =
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
+  const clientIp = getClientIp(request);
   const rate = checkRateLimit(`intel:${clientIp}`, 15, 60_000);
   if (!rate.allowed) {
     return NextResponse.json(

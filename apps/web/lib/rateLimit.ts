@@ -7,6 +7,17 @@ type Bucket = {
 // For multi-region serverless scale, replace with Upstash Redis or Vercel KV.
 const buckets = new Map<string, Bucket>();
 
+export function getClientIp(request: Request): string {
+  const realIp = request.headers.get('x-real-ip')?.trim();
+  if (realIp) return realIp;
+  const forwarded = request.headers.get('x-forwarded-for');
+  if (forwarded) {
+    const first = forwarded.split(',')[0]?.trim();
+    if (first) return first;
+  }
+  return 'local';
+}
+
 export function checkRateLimit(
   key: string,
   limit = 20,

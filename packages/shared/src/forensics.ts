@@ -522,7 +522,7 @@ export function inspectUrlStatically(rawInput: string): StaticUrlInspection {
     score += 18;
     findings.push('Unencrypted HTTP scheme (no TLS).');
   }
-  if (url.username || url.password || input.includes('@')) {
+  if (url.username || url.password) {
     score += 30;
     findings.push('Embedded credentials / "@" authority trick detected (common phishing obfuscation).');
   }
