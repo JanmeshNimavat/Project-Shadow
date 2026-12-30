@@ -133,6 +133,48 @@ export default function SettingsPage() {
               </button>
             </div>
           </div>
+
+          <div className="p-5 space-y-3">
+            <div>
+              <p className="text-[13px] font-medium text-[var(--text-primary)]">
+                SLA response targets (hours)
+              </p>
+              <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
+                Used to flag at-risk and overdue cases in Case Docket.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {(
+                [
+                  { key: 'maliciousHours', label: 'Malicious' },
+                  { key: 'suspiciousHours', label: 'Suspicious' },
+                  { key: 'benignHours', label: 'Benign' },
+                ] as const
+              ).map((item) => (
+                <label key={item.key} className="space-y-1">
+                  <span className="ui-label block">{item.label}</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={720}
+                    value={preferences.sla?.[item.key] ?? 24}
+                    onChange={(e) => {
+                      const val = Math.min(720, Math.max(1, Math.round(Number(e.target.value) || 1)));
+                      updatePreferences({
+                        sla: {
+                          maliciousHours: preferences.sla?.maliciousHours ?? 4,
+                          suspiciousHours: preferences.sla?.suspiciousHours ?? 24,
+                          benignHours: preferences.sla?.benignHours ?? 72,
+                          [item.key]: val,
+                        },
+                      });
+                    }}
+                    className="ui-input w-full tabular"
+                  />
+                </label>
+              ))}
+            </div>
+          </div>
         </div>
       </section>
 

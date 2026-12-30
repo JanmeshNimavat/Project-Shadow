@@ -1,8 +1,8 @@
-import { clerkMiddleware } from "@clerk/nextjs/server";
+import { clerkMiddleware } from '@clerk/nextjs/server';
 
-// Auth is enforced directly inside server API handlers (/api/analyze, /api/chat)
-// via `await auth()` so protected endpoints never depend on path matching alone,
-// while local-first UI routes remain browsable in Guest/Offline mode.
+// Auth is enforced directly inside server API handlers (/api/analyze, /api/chat,
+// /api/plugins/execute) via `await auth()` so protected endpoints never depend on
+// path matching alone, while local-first UI routes remain browsable in Guest mode.
 export default clerkMiddleware();
 
 export const config = {

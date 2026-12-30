@@ -96,7 +96,10 @@ export default function DocsPage() {
             Open <strong className="text-[var(--text-primary)]">Plugins &amp; Tools</strong> (<code className="font-mono text-[var(--accent-secondary)]">/plugins</code>) to enable built-in tools, test them in a sandbox, or register custom prompt playbooks and HTTPS webhooks. Run any enabled tool in Copilot by typing <code className="font-mono text-[var(--accent-secondary)]">/</code>:
           </p>
           <p className="font-mono text-[12px] text-[var(--text-primary)] bg-[var(--bg-input)] border border-[var(--border-subtle)] rounded-[var(--radius-active)] px-3.5 py-2.5">
-            /ioc · /url · /mitre · /hash · /cases · /cve · /rdap · /advisories
+            /ioc · /url · /eml · /mitre · /hash · /cases · /cve · /rdap · /advisories
+          </p>
+          <p>
+            Use <strong className="text-[var(--text-primary)]">Batch triage</strong> inside Artifact Analyzer to screen up to 100 CSV/log lines offline at once, open <strong className="text-[var(--text-primary)]">Link Graph</strong> (<code className="font-mono text-[var(--accent-secondary)]">/graph</code>) to inspect shared IOCs and MITRE techniques across cases, and click <strong className="text-[var(--text-primary)]">Printable report</strong> inside any case for a court-ready verification report.
           </p>
           <p>
             Press <code className="font-mono text-[var(--accent-secondary)]">Ctrl+K</code> (or <code className="font-mono text-[var(--accent-secondary)]">⌘K</code>) for the Command Palette, click the top-bar clock for the date, time &amp; timezone picker, and open the palette icon for themes (6 presets + custom accent + light mode), fonts, density, corner radius, scale (75%–150%), and fullscreen mode.

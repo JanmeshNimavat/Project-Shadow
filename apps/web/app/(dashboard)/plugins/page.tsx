@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useAuth } from '@clerk/nextjs';
 import { toast } from 'sonner';
 import {
   BUILTIN_PLUGINS,
@@ -28,6 +29,7 @@ function permBadge(perm: PluginDefinition['permission']) {
 }
 
 export default function PluginsPage() {
+  const { isSignedIn } = useAuth();
   const {
     threats,
     enabledPluginIds,
@@ -387,6 +389,13 @@ export default function PluginsPage() {
                   className="ui-textarea w-full font-mono text-[12px] resize-none"
                 />
               </div>
+              {!isSignedIn &&
+                activeTestPlugin.permission === 'NETWORK_READ' &&
+                activeTestPlugin.id !== 'advisory-correlator' && (
+                  <div className="p-3 rounded-[var(--radius-active)] bg-[var(--warning-soft)] border border-[var(--warning-border)] text-[12px] text-[var(--warning-text)]">
+                    Sign in required to run live network lookups or custom webhooks.
+                  </div>
+                )}
               <button
                 type="submit"
                 disabled={testRunning}

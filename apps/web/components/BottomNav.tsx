@@ -33,6 +33,7 @@ const PRIMARY_ITEMS = [
 
 const MORE_ITEMS = [
   { name: 'Intel Briefings', code: 'BRF', href: '/intelligence' },
+  { name: 'Link Graph', code: 'LKG', href: '/graph' },
   { name: 'Plugins & Tools', code: 'PLG', href: '/plugins' },
   { name: 'Field Guide', code: 'FGD', href: '/docs' },
   { name: 'Configuration', code: 'CFG', href: '/settings' },

@@ -40,9 +40,14 @@ export type ArtifactType = z.infer<typeof ArtifactTypeSchema>;
 
 export const AnalysisSourceSchema = z.enum([
   'nvidia-nim',
+  'groq',
+  'openrouter',
+  'gemini',
+  'custom-openai',
   'deterministic-local',
   'manual-entry',
   'simulation',
+  'batch-triage',
 ]);
 export type AnalysisSource = z.infer<typeof AnalysisSourceSchema>;
 
@@ -127,7 +132,14 @@ export const LlmAnalysisPayloadSchema = z.object({
 });
 
 export const AnalyzeResponseSchema = LlmAnalysisPayloadSchema.extend({
-  analysisSource: z.enum(['nvidia-nim', 'deterministic-local']),
+  analysisSource: z.enum([
+    'nvidia-nim',
+    'groq',
+    'openrouter',
+    'gemini',
+    'custom-openai',
+    'deterministic-local',
+  ]),
   model: z.string().optional(),
   sha256: z.string().regex(/^[a-f0-9]{64}$/i),
 });

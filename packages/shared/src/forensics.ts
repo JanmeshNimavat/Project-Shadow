@@ -293,13 +293,14 @@ export function validateLlmAnalysis(
   content: string,
   sha256: string,
   model: string,
+  providerLabel: 'nvidia-nim' | 'groq' | 'openrouter' | 'gemini' | 'custom-openai' = 'nvidia-nim',
 ): AnalyzeResponse {
   const parsed = LlmAnalysisPayloadSchema.parse(raw);
   const deterministicIocs = extractIOCs(content);
   return {
     ...parsed,
     indicators: mergeIndicators(parsed.indicators, deterministicIocs),
-    analysisSource: 'nvidia-nim',
+    analysisSource: providerLabel,
     model,
     sha256,
   };
@@ -583,6 +584,175 @@ export function inspectUrlStatically(rawInput: string): StaticUrlInspection {
     findings,
     hostname: host,
     scheme: url.protocol.replace(':', ''),
+  };
+}
+
+export type EmailHeaderAnalysis = {
+  from: string | null;
+  replyTo: string | null;
+  returnPath: string | null;
+  subject: string | null;
+  messageId: string | null;
+  spf: string | null;
+  dkim: string | null;
+  dmarc: string | null;
+  receivedHops: string[];
+  relayIps: string[];
+  extractedUrls: string[];
+  riskScore: number;
+  verdict: ThreatClassification;
+  findings: string[];
+};
+
+function extractEmailDomain(headerValue: string | null): string | null {
+  if (!headerValue) return null;
+  const m = headerValue.match(/@([a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
+  return m?.[1]?.toLowerCase() ?? null;
+}
+
+/**
+ * Parses raw RFC 5322 / .eml headers locally (zero network fetches).
+ * Unfolds multi-line headers, flags From/Reply-To/Return-Path mismatches,
+ * checks SPF/DKIM/DMARC authentication results, and extracts relay IPs & URLs.
+ */
+export function analyzeEmailHeaders(rawEml: string): EmailHeaderAnalysis {
+  // Cap input length for deterministic performance against oversized header dumps.
+  const bounded = rawEml.slice(0, 100_000);
+  // Split headers from body if blank line exists; unfold folded header lines.
+  const splitIdx = bounded.search(/\r?\n\r?\n/);
+  const headerPart = splitIdx === -1 ? bounded : bounded.slice(0, splitIdx);
+  const bodyPart = splitIdx === -1 ? '' : bounded.slice(splitIdx);
+  const unfolded = headerPart.replace(/\r?\n[ \t]+/g, ' ');
+  const lines = unfolded.split(/\r?\n/);
+
+  const headers = new Map<string, string[]>();
+  for (const line of lines) {
+    const colon = line.indexOf(':');
+    if (colon <= 0) continue;
+    const key = line.slice(0, colon).trim().toLowerCase();
+    const val = line.slice(colon + 1).trim();
+    const existing = headers.get(key) ?? [];
+    existing.push(val);
+    headers.set(key, existing);
+  }
+
+  const first = (k: string) => headers.get(k)?.[0] ?? null;
+  const from = first('from');
+  const replyTo = first('reply-to');
+  const returnPath = first('return-path');
+  const subject = first('subject');
+  const messageId = first('message-id');
+  const authResults = [
+    ...(headers.get('authentication-results') ?? []),
+    ...(headers.get('arc-authentication-results') ?? []),
+    ...(headers.get('received-spf') ?? []),
+  ].join(' ; ');
+
+  const spfMatch =
+    authResults.match(/\bspf\s*=\s*(pass|fail|softfail|neutral|none|temperror|permerror)\b/i) ??
+    first('received-spf')?.match(/^(pass|fail|softfail|neutral|none)\b/i);
+  const dkimMatch = authResults.match(
+    /\bdkim\s*=\s*(pass|fail|neutral|none|temperror|permerror)\b/i,
+  );
+  const dmarcMatch = authResults.match(
+    /\bdmarc\s*=\s*(pass|fail|bestguesspass|none|temperror|permerror)\b/i,
+  );
+
+  const spf = spfMatch?.[1]?.toLowerCase() ?? null;
+  const dkim = dkimMatch?.[1]?.toLowerCase() ?? null;
+  const dmarc = dmarcMatch?.[1]?.toLowerCase() ?? null;
+
+  const receivedHops = (headers.get('received') ?? []).slice(0, 12);
+  const relayIps = uniqueCapped(
+    receivedHops
+      .flatMap((h) => h.match(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g) ?? [])
+      .filter(isValidIpv4),
+    12,
+  );
+
+  const extractedUrls = uniqueCapped(
+    (bodyPart.match(/\bhttps?:\/\/[^\s"'<>]+/gi) ?? []).map(defangIOC),
+    12,
+  );
+
+  let score = 0;
+  const findings: string[] = [];
+
+  const fromDom = extractEmailDomain(from);
+  const replyDom = extractEmailDomain(replyTo);
+  const returnDom = extractEmailDomain(returnPath);
+
+  if (fromDom && replyDom && fromDom !== replyDom) {
+    score += 30;
+    findings.push(`From domain (${fromDom}) does not match Reply-To domain (${replyDom}).`);
+  }
+  if (fromDom && returnDom && fromDom !== returnDom) {
+    score += 18;
+    findings.push(`From domain (${fromDom}) does not match Return-Path domain (${returnDom}).`);
+  }
+  if (spf === 'fail' || spf === 'softfail') {
+    score += spf === 'fail' ? 28 : 16;
+    findings.push(`SPF check reported "${spf}".`);
+  }
+  if (dkim === 'fail') {
+    score += 24;
+    findings.push('DKIM signature verification failed.');
+  }
+  if (dmarc === 'fail') {
+    score += 28;
+    findings.push('DMARC policy check failed.');
+  }
+  if (!from) {
+    score += 15;
+    findings.push('Missing From header.');
+  }
+  if ((headers.get('from') ?? []).length > 1) {
+    score += 25;
+    findings.push('Multiple From headers detected (RFC 5322 spoofing anomaly).');
+  }
+  if (!messageId) {
+    score += 10;
+    findings.push('Missing Message-ID header.');
+  }
+  if (subject && /\b(urgent|suspend|verify|password|invoice|wire|otp|blocked|overdue)\b/i.test(subject)) {
+    score += 14;
+    findings.push('Subject contains common phishing/urgency language.');
+  }
+  if (from && /<[^>]+@[^>]+>/.test(from)) {
+    const display = from.split('<')[0]?.trim().toLowerCase() ?? '';
+    if (display.includes('@') && fromDom && !display.includes(fromDom)) {
+      score += 25;
+      findings.push('Display name contains a different email address/domain than the real sender.');
+    }
+  }
+  if (extractedUrls.length > 0) {
+    score += Math.min(12, extractedUrls.length * 4);
+    findings.push(`Found ${extractedUrls.length} URL(s) in message body (shown defanged).`);
+  }
+
+  const riskScore = Math.min(99, score);
+  const verdict: ThreatClassification =
+    riskScore >= 60 ? 'Malicious' : riskScore >= 25 ? 'Suspicious' : 'Benign';
+
+  if (findings.length === 0) {
+    findings.push('No spoofing or authentication anomalies detected in supplied headers.');
+  }
+
+  return {
+    from,
+    replyTo,
+    returnPath,
+    subject,
+    messageId,
+    spf,
+    dkim,
+    dmarc,
+    receivedHops,
+    relayIps,
+    extractedUrls,
+    riskScore,
+    verdict,
+    findings,
   };
 }
 

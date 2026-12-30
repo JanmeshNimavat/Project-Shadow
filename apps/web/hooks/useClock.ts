@@ -19,7 +19,6 @@ export function useClock() {
     return () => clearInterval(id);
   }, []);
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _ = tick;
   const now = mounted ? getEffectiveNow(clockSettings) : null;
   const resolvedZone = mounted ? resolveTimeZone(clockSettings.timezone) : 'UTC';

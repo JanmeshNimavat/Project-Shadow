@@ -1,5 +1,6 @@
 import {
   analyzeArtifactLocally,
+  analyzeEmailHeaders,
   computeSha256Hex,
   defangIOC,
   extractIOCs,
@@ -177,6 +178,31 @@ export async function runPlugin(
           .slice(0, 8)
           .map((c) => `• ${c.id} [${c.classification} / ${c.status}] ${c.threatType}`),
       ].join('\n'),
+      permission: plugin.permission,
+    };
+  }
+
+  if (plugin.id === 'eml-analyzer') {
+    const res = analyzeEmailHeaders(input);
+    const lines = [
+      `Verdict: ${res.verdict.toUpperCase()} | Spoofing Risk Score: ${res.riskScore}/100`,
+      `From: ${res.from ?? 'missing'}`,
+      res.replyTo ? `Reply-To: ${res.replyTo}` : null,
+      res.returnPath ? `Return-Path: ${res.returnPath}` : null,
+      res.subject ? `Subject: ${res.subject}` : null,
+      `Auth: SPF=${res.spf ?? 'none'} | DKIM=${res.dkim ?? 'none'} | DMARC=${res.dmarc ?? 'none'}`,
+      res.relayIps.length > 0 ? `Relay IPs: ${res.relayIps.map(defangIOC).join(', ')}` : null,
+      'Findings:',
+      ...res.findings.map((f) => `• ${f}`),
+      ...(res.extractedUrls.length > 0
+        ? ['Body URLs (defanged):', ...res.extractedUrls.map((u) => `• ${u}`)]
+        : []),
+    ].filter(Boolean);
+    return {
+      pluginId: plugin.id,
+      pluginName: plugin.name,
+      ok: true,
+      output: lines.join('\n'),
       permission: plugin.permission,
     };
   }

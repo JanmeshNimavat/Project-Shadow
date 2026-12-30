@@ -6,7 +6,7 @@ import {
   safeParseLlmJson,
   validateLlmAnalysis,
 } from '@repo/shared';
-import { checkRateLimit } from '../../../lib/rateLimit';
+import { checkRateLimitAsync } from '../../../lib/rateLimit';
 import { resolveAiConfig } from '../../../lib/aiProvider';
 
 export async function POST(request: Request) {
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const rate = checkRateLimit(`analyze:${userId}`, 20, 60_000);
+    const rate = await checkRateLimitAsync(`analyze:${userId}`, 20, 60_000);
     if (!rate.allowed) {
       return NextResponse.json(
         {
@@ -108,7 +108,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const { endpoint, apiKey, model } = aiConfig;
+    const { endpoint, apiKey, model, providerLabel } = aiConfig;
 
     const systemPrompt = [
       'You are Aegis ATI Engine, an elite Level-3 SOC analyst AI.',
@@ -209,7 +209,15 @@ export async function POST(request: Request) {
     let validated;
     try {
       const parsedJson = safeParseLlmJson(rawContent);
-      validated = validateLlmAnalysis(parsedJson, content, sha256, model);
+      const validProvider =
+        providerLabel === 'nvidia-nim' ||
+        providerLabel === 'groq' ||
+        providerLabel === 'openrouter' ||
+        providerLabel === 'gemini' ||
+        providerLabel === 'custom-openai'
+          ? providerLabel
+          : 'custom-openai';
+      validated = validateLlmAnalysis(parsedJson, content, sha256, model, validProvider);
     } catch (parseErr) {
       console.error('AI JSON validation failed:', parseErr);
       return NextResponse.json(

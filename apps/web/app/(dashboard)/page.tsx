@@ -35,16 +35,20 @@ export default function Dashboard() {
   );
 
   const metrics = useMemo(() => {
-    const refMs = now ? now.getTime() : Date.now();
+    const refMs = now ? now.getTime() : 0;
     const dayMs = 24 * 60 * 60 * 1000;
-    const last24h = visibleThreats.filter((t) => {
-      const diff = refMs - new Date(t.timestamp).getTime();
-      return diff >= 0 && diff <= dayMs;
-    }).length;
-    const prev24h = visibleThreats.filter((t) => {
-      const age = refMs - new Date(t.timestamp).getTime();
-      return age > dayMs && age <= dayMs * 2;
-    }).length;
+    const last24h = refMs
+      ? visibleThreats.filter((t) => {
+          const diff = refMs - new Date(t.timestamp).getTime();
+          return diff >= 0 && diff <= dayMs;
+        }).length
+      : 0;
+    const prev24h = refMs
+      ? visibleThreats.filter((t) => {
+          const age = refMs - new Date(t.timestamp).getTime();
+          return age > dayMs && age <= dayMs * 2;
+        }).length
+      : 0;
     const deltaPct =
       prev24h > 0 ? Math.round(((last24h - prev24h) / prev24h) * 100) : null;
 

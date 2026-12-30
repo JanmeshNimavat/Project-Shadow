@@ -17,6 +17,14 @@ type Message = {
   pluginBadge?: string;
 };
 
+function makeMsgId(suffix: string): string {
+  const rand =
+    typeof globalThis.crypto?.randomUUID === 'function'
+      ? globalThis.crypto.randomUUID().slice(0, 8)
+      : Math.random().toString(36).slice(2, 10);
+  return `${rand}-${suffix}`;
+}
+
 function buildLocalReply(query: string, threats: ReturnType<typeof useThreats.getState>['threats']): string {
   const q = query.toLowerCase();
   const total = threats.length;
@@ -59,7 +67,7 @@ function buildLocalReply(query: string, threats: ReturnType<typeof useThreats.ge
     return `${matchedCase.id} — ${matchedCase.threatType} (${matchedCase.classification}, ${matchedCase.confidenceScore}%, ${matchedCase.status}). Recommended action: ${matchedCase.recommendation}`;
   }
 
-  return `Running in local mode (${total} cases indexed). Type "/" for plugins (/cve, /rdap, /url, /ioc, /mitre, /hash, /cases, /advisories), or ask for a summary or critical alerts.`;
+  return `Running in local mode (${total} cases indexed). Type "/" for plugins (/cve, /rdap, /url, /eml, /ioc, /mitre, /hash, /cases, /advisories), or ask for a summary or critical alerts.`;
 }
 
 const INITIAL_MESSAGE: Message = {
@@ -125,7 +133,7 @@ export function Chatbot() {
     if (!text || isTyping) return;
 
     const userMessage: Message = {
-      id: `${Date.now()}-u`,
+      id: makeMsgId('u'),
       sender: 'user',
       text,
       timestamp: new Date().toISOString(),
@@ -147,7 +155,7 @@ export function Chatbot() {
           setMessages((prev) => [
             ...prev,
             {
-              id: `${Date.now()}-plg`,
+              id: makeMsgId('plg'),
               sender: 'ai',
               text: result.output,
               timestamp: new Date().toISOString(),
@@ -160,7 +168,7 @@ export function Chatbot() {
         setMessages((prev) => [
           ...prev,
           {
-            id: `${Date.now()}-unknown-cmd`,
+            id: makeMsgId('unknown-cmd'),
             sender: 'ai',
             text: `Unknown or disabled command "${cmd}". Available commands: ${enabledPlugins.map((p) => p.slashCommand).join(', ') || 'none'}.`,
             timestamp: new Date().toISOString(),
@@ -173,16 +181,15 @@ export function Chatbot() {
       const cvePlugin = enabledPlugins.find((p) => p.id === 'cve-lookup');
       const cveHit = text.match(/\bCVE-\d{4}-\d{4,7}\b/i);
       if (cvePlugin && cveHit && !isSignedIn) {
-        const result = await runPlugin(cvePlugin, cveHit[0], threats);
         setMessages((prev) => [
           ...prev,
           {
-            id: `${Date.now()}-auto-cve`,
+            id: makeMsgId('auto-cve'),
             sender: 'ai',
-            text: result.output,
+            text: `Detected ${cveHit[0].toUpperCase()}. Sign in to run live CVE lookups via /cve (local plugins like /ioc, /url, /eml, /mitre, /hash, and /cases work without signing in).`,
             timestamp: new Date().toISOString(),
-            source: 'network-plugin',
-            pluginBadge: `Auto ${cvePlugin.slashCommand}`,
+            source: 'local',
+            pluginBadge: cvePlugin.slashCommand,
           },
         ]);
         return;
@@ -193,7 +200,7 @@ export function Chatbot() {
         setMessages((prev) => [
           ...prev,
           {
-            id: `${Date.now()}-l`,
+            id: makeMsgId('l'),
             sender: 'ai',
             text: buildLocalReply(text, threats),
             timestamp: new Date().toISOString(),
@@ -241,7 +248,7 @@ export function Chatbot() {
         setMessages((prev) => [
           ...prev,
           {
-            id: `${Date.now()}-fb`,
+            id: makeMsgId('fb'),
             sender: 'ai',
             text: buildLocalReply(text, threats),
             timestamp: new Date().toISOString(),
@@ -256,7 +263,7 @@ export function Chatbot() {
       setMessages((prev) => [
         ...prev,
         {
-          id: `${Date.now()}-a`,
+          id: makeMsgId('a'),
           sender: 'ai',
           text: String(data.reply ?? 'No reply returned.'),
           timestamp: new Date().toISOString(),
@@ -268,7 +275,7 @@ export function Chatbot() {
       setMessages((prev) => [
         ...prev,
         {
-          id: `${Date.now()}-err`,
+          id: makeMsgId('err'),
           sender: 'ai',
           text: buildLocalReply(text, threats),
           timestamp: new Date().toISOString(),

@@ -2,7 +2,7 @@ import { lookup } from 'node:dns/promises';
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { z } from 'zod';
-import { checkRateLimit, getClientIp } from '../../../../lib/rateLimit';
+import { checkRateLimitAsync, getClientIp } from '../../../../lib/rateLimit';
 import {
   isPrivateOrReservedIpv4,
   isPrivateOrReservedIpv6,
@@ -30,8 +30,16 @@ function truncateJson(value: unknown, maxChars = 4000): string {
 }
 
 export async function POST(request: Request) {
+  const { userId } = await auth();
+  if (!userId) {
+    return NextResponse.json(
+      { error: 'Sign in required to run network lookup or webhook plugins.' },
+      { status: 401 },
+    );
+  }
+
   const clientIp = getClientIp(request);
-  const rate = checkRateLimit(`plugin:${clientIp}`, 20, 60_000);
+  const rate = await checkRateLimitAsync(`plugin:${userId}:${clientIp}`, 20, 60_000);
   if (!rate.allowed) {
     return NextResponse.json(
       { error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.` },
@@ -201,15 +209,8 @@ export async function POST(request: Request) {
     }
   }
 
-  // 3. Custom User HTTPS Webhook Plugin (requires Clerk sign-in + strict SSRF check)
+  // 3. Custom User HTTPS Webhook Plugin (authenticated + strict SSRF check)
   if (customWebhook) {
-    const { userId } = await auth();
-    if (!userId) {
-      return NextResponse.json(
-        { error: 'Sign in required to execute custom external webhook plugins.' },
-        { status: 401 },
-      );
-    }
     if (!isSafePublicHttpsUrl(customWebhook.endpointUrl)) {
       return NextResponse.json(
         { error: 'Blocked unsafe plugin URL. Only public HTTPS endpoints on port 443 are permitted.' },

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import Parser from 'rss-parser';
 import { extractIOCs } from '@repo/shared';
-import { checkRateLimit, getClientIp } from '../../../lib/rateLimit';
+import { checkRateLimitAsync, getClientIp } from '../../../lib/rateLimit';
 
 export type IntelItem = {
   id: string;
@@ -67,7 +67,7 @@ function isSafeHttpUrl(url: string): boolean {
 
 export async function GET(request: Request) {
   const clientIp = getClientIp(request);
-  const rate = checkRateLimit(`intel:${clientIp}`, 15, 60_000);
+  const rate = await checkRateLimitAsync(`intel:${clientIp}`, 15, 60_000);
   if (!rate.allowed) {
     return NextResponse.json(
       { error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.` },

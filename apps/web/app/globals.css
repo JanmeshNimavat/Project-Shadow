@@ -721,12 +721,17 @@ html[data-density="comfortable"] main table td {
     height: auto !important;
   }
 
-  .soc-panel,
-  .ui-card {
+  .ui-card,
+  .soc-panel {
     background-color: white !important;
     border-color: #d1d5db !important;
     box-shadow: none !important;
     color: black !important;
+  }
+
+  article .ui-card,
+  article section {
+    break-inside: avoid;
   }
 
   h1, h2, h3, p, span, td, th, li {

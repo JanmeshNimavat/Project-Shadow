@@ -15,6 +15,7 @@ import {
 import { useThreats } from '../../../hooks/useThreats';
 import { exportThreatsCsv, exportThreatsJson } from '../../../lib/export';
 import { formatDateTime, getTzShortLabel } from '../../../lib/datetime';
+import { getCaseSlaStatus } from '../../../lib/sla';
 import { DateTimeTimezonePicker } from '../../../components/DateTimeTimezonePicker';
 
 const STATUSES: CaseStatus[] = ['Open', 'Investigating', 'Contained', 'Closed'];
@@ -39,6 +40,7 @@ function CasesContent() {
     (isSignedIn ? 'Signed-in Analyst' : 'Guest Analyst');
   const {
     threats,
+    preferences,
     clockSettings,
     addThreat,
     updateCaseStatus,
@@ -77,6 +79,12 @@ function CasesContent() {
 
   const [noteInput, setNoteInput] = useState('');
   const [assigneeDraft, setAssigneeDraft] = useState('');
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     const q = searchParams.get('q');
@@ -300,6 +308,7 @@ function CasesContent() {
                 <th>Summary</th>
                 <th>IOCs</th>
                 <th>Owner</th>
+                <th>SLA</th>
                 <th>Status</th>
                 <th className="text-right no-print">Action</th>
               </tr>
@@ -307,7 +316,7 @@ function CasesContent() {
             <tbody>
               {filteredThreats.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-14 text-center">
+                  <td colSpan={9} className="py-14 text-center">
                     <p className="text-[13px] font-medium text-[var(--text-primary)]">
                       {threats.length === 0
                         ? 'No cases recorded yet'
@@ -356,6 +365,26 @@ function CasesContent() {
                     </td>
                     <td className="whitespace-nowrap text-[var(--text-secondary)]">
                       {threat.assignee}
+                    </td>
+                    <td className="whitespace-nowrap">
+                      {(() => {
+                        const sla = getCaseSlaStatus(
+                          threat.classification,
+                          threat.status,
+                          threat.timestamp,
+                          nowMs,
+                          preferences.sla,
+                        );
+                        const cls =
+                          sla.state === 'breached'
+                            ? 'ui-badge ui-badge-danger'
+                            : sla.state === 'at-risk'
+                            ? 'ui-badge ui-badge-warning'
+                            : sla.state === 'met'
+                            ? 'ui-badge ui-badge-neutral'
+                            : 'ui-badge ui-badge-success';
+                        return <span className={cls}>{sla.label}</span>;
+                      })()}
                     </td>
                     <td className="whitespace-nowrap">
                       <span className={statusBadge(threat.status)}>{threat.status}</span>
@@ -587,6 +616,12 @@ function CasesContent() {
                 >
                   Export JSON
                 </button>
+                <Link
+                  href={`/cases/${encodeURIComponent(selectedCase.id)}/report`}
+                  className="ui-btn-secondary h-8 text-[12px]"
+                >
+                  Printable report
+                </Link>
                 <Link href="/evidence" className="ui-btn-secondary h-8 text-[12px] text-[var(--accent-text)]">
                   Custody chain →
                 </Link>

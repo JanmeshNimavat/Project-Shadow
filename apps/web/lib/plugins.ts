@@ -156,6 +156,20 @@ export const BUILTIN_PLUGINS: PluginDefinition[] = [
     exampleInput: 'example.com',
   },
   {
+    id: 'eml-analyzer',
+    name: 'Email Header (.eml) Forensics',
+    slashCommand: '/eml',
+    version: '1.0.0',
+    author: 'Aegis Core',
+    category: 'Forensics',
+    kind: 'builtin',
+    permission: 'LOCAL_ONLY',
+    description:
+      'Parses raw RFC 5322 email headers offline — checks From/Reply-To/Return-Path mismatches, SPF/DKIM/DMARC results, relay IPs, and defanged URLs.',
+    exampleInput:
+      'From: billing@example-secure.com\nReply-To: claim@other-domain.xyz\nSubject: Urgent Invoice Overdue\nAuthentication-Results: spf=fail dkim=fail dmarc=fail',
+  },
+  {
     id: 'advisory-correlator',
     name: 'Live Security Advisory Search',
     slashCommand: '/advisories',

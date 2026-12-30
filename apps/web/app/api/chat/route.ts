@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { ChatRequestSchema } from '@repo/shared';
-import { checkRateLimit } from '../../../lib/rateLimit';
+import { checkRateLimitAsync } from '../../../lib/rateLimit';
 import { resolveAiConfig } from '../../../lib/aiProvider';
 
 export async function POST(request: Request) {
@@ -14,7 +14,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const rate = checkRateLimit(`chat:${userId}`, 30, 60_000);
+    const rate = await checkRateLimitAsync(`chat:${userId}`, 30, 60_000);
     if (!rate.allowed) {
       return NextResponse.json(
         {

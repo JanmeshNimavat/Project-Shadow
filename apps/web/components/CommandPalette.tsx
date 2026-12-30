@@ -47,6 +47,7 @@ export function CommandPalette({ open, onClose }: Props) {
       { id: 'nav-cases', group: 'Navigate', label: 'Case Docket', hint: '/cases', run: () => router.push('/cases') },
       { id: 'nav-evidence', group: 'Navigate', label: 'Evidence Locker', hint: '/evidence', run: () => router.push('/evidence') },
       { id: 'nav-intel', group: 'Navigate', label: 'Intel Briefings', hint: '/intelligence', run: () => router.push('/intelligence') },
+      { id: 'nav-graph', group: 'Navigate', label: 'Link Graph (Shared IOCs)', hint: '/graph', run: () => router.push('/graph') },
       { id: 'nav-plugins', group: 'Navigate', label: 'Plugins & Tools', hint: '/plugins', run: () => router.push('/plugins') },
       { id: 'nav-docs', group: 'Navigate', label: 'Field Guide', hint: '/docs', run: () => router.push('/docs') },
       { id: 'nav-settings', group: 'Navigate', label: 'Configuration', hint: '/settings', run: () => router.push('/settings') },

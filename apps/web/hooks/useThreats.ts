@@ -1,7 +1,8 @@
 "use client";
 
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware';
+import { toast } from 'sonner';
 import {
   GENESIS_HASH,
   computeSha256Hex,
@@ -29,6 +30,10 @@ import {
   type AppearanceSettings,
 } from '../lib/appearance';
 import {
+  DEFAULT_SLA_CONFIG,
+  type SlaConfig,
+} from '../lib/sla';
+import {
   DEFAULT_ENABLED_PLUGIN_IDS,
   type PluginDefinition,
 } from '../lib/plugins';
@@ -52,6 +57,7 @@ export type AppPreferences = {
   autoLocalFallback: boolean;
   hideSimulated: boolean;
   defaultAssignee: string;
+  sla: SlaConfig;
 };
 
 export type AddThreatInput = {
@@ -117,6 +123,7 @@ const DEFAULT_PREFERENCES: AppPreferences = {
   autoLocalFallback: true,
   hideSimulated: false,
   defaultAssignee: 'Unassigned',
+  sla: DEFAULT_SLA_CONFIG,
 };
 
 function defaultStatusForClassification(c: ThreatClassification): CaseStatus {
@@ -185,7 +192,16 @@ async function buildInitialRecord(input: AddThreatInput): Promise<ThreatRecord> 
     timestamp,
   });
   const analyzedEvent = await createCustodyEvent({
-    actor: input.analysisSource === 'nvidia-nim' ? 'Aegis ATI (NVIDIA NIM)' : input.analysisSource === 'simulation' ? 'Attack Simulator' : 'Aegis Local Engine',
+    actor:
+      input.analysisSource === 'simulation'
+        ? 'Attack Simulator'
+        : input.analysisSource === 'batch-triage'
+        ? 'Aegis Batch Triage'
+        : input.analysisSource &&
+          input.analysisSource !== 'deterministic-local' &&
+          input.analysisSource !== 'manual-entry'
+        ? `Aegis ATI (${input.analysisSource})`
+        : 'Aegis Local Engine',
     action: 'Analyzed',
     note: `Classified as ${input.classification} (${input.confidenceScore}%) — ${input.threatType}`,
     previousHash: capturedEvent.eventHash,
@@ -229,6 +245,30 @@ async function buildInitialRecord(input: AddThreatInput): Promise<ThreatRecord> 
     custodyChain: [capturedEvent, analyzedEvent],
   };
 }
+
+const safeLocalStorage: StateStorage = {
+  getItem: (name) => {
+    try {
+      return typeof window !== 'undefined' ? window.localStorage.getItem(name) : null;
+    } catch {
+      return null;
+    }
+  },
+  setItem: (name, value) => {
+    try {
+      if (typeof window !== 'undefined') window.localStorage.setItem(name, value);
+    } catch {
+      toast.error('Browser storage quota exceeded — export a JSON backup and delete old cases.');
+    }
+  },
+  removeItem: (name) => {
+    try {
+      if (typeof window !== 'undefined') window.localStorage.removeItem(name);
+    } catch {
+      // ignore
+    }
+  },
+};
 
 export const useThreats = create<ThreatState>()(
   persist(
@@ -543,7 +583,7 @@ export const useThreats = create<ThreatState>()(
     {
       name: 'aegis_threats',
       version: 7,
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => safeLocalStorage),
       migrate: (persisted: unknown, version: number) => {
         if (!persisted || typeof persisted !== 'object') {
           return {
@@ -574,7 +614,11 @@ export const useThreats = create<ThreatState>()(
             : rawAp?.radius ?? DEFAULT_APPEARANCE.radius;
         return {
           threats,
-          preferences: { ...DEFAULT_PREFERENCES, ...(state.preferences ?? {}) },
+          preferences: {
+            ...DEFAULT_PREFERENCES,
+            ...(state.preferences ?? {}),
+            sla: { ...DEFAULT_SLA_CONFIG, ...(state.preferences?.sla ?? {}) },
+          },
           clockSettings: { ...DEFAULT_CLOCK_SETTINGS, ...(state.clockSettings ?? {}) },
           appearance: {
             ...DEFAULT_APPEARANCE,

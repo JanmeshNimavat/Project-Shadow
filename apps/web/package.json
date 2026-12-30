@@ -4,38 +4,33 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build --webpack",
+    "build": "next build",
     "start": "next start",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@clerk/nextjs": "^7.6.5",
-    "@clerk/themes": "^2.4.57",
+    "@clerk/nextjs": "^7.15.3",
     "@repo/shared": "*",
-    "@repo/ui": "*",
-    "autoprefixer": "^10.5.4",
-    "firebase": "^12.16.0",
-    "next": "16.2.0",
-    "next-pwa": "^5.6.0",
-    "postcss": "^8.5.23",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "recharts": "^3.10.1",
+    "autoprefixer": "^10.7.1",
+    "next": "16.5.3",
+    "postcss": "^8.5.35",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.3",
     "rss-parser": "^3.13.0",
     "sonner": "^2.0.8",
     "tailwindcss": "^3.4.19",
-    "zustand": "^5.0.15"
+    "zod": "^4.6.7",
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
-    "@next/eslint-plugin-next": "^16.2.0",
-    "@repo/eslint-config": "*",
     "@repo/typescript-config": "*",
-    "@types/eslint": "^8.56.5",
-    "@types/node": "^20.11.24",
-    "@types/react": "^18.2.61",
-    "@types/react-dom": "^18.2.19",
-    "eslint": "^8.57.0",
-    "typescript": "5.5.4"
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "16.5.3",
+    "typescript": "^5.9.3"
   }
 }

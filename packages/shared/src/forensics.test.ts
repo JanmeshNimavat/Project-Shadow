@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   GENESIS_HASH,
   analyzeArtifactLocally,
+  analyzeEmailHeaders,
   buildThreatsCsv,
   computeSha256Hex,
   createCaseId,
@@ -12,6 +13,7 @@ import {
   extractIOCs,
   inspectUrlStatically,
   safeParseLlmJson,
+  validateLlmAnalysis,
   verifyCustodyChain,
 } from './forensics';
 import { ThreatRecordSchema } from './schemas';
@@ -126,4 +128,49 @@ test('inspectUrlStatically flags phishing lures without fetching network', () =>
   assert.equal(clean.valid, true);
   assert.equal(clean.verdict, 'Benign');
   assert.equal(clean.riskScore, 0);
+
+  const queryEmail = inspectUrlStatically('https://example.com/reset?email=alice@example.com');
+  assert.equal(queryEmail.verdict, 'Benign');
+});
+
+test('analyzeEmailHeaders flags spoofing mismatch and SPF/DKIM/DMARC failures', () => {
+  const eml = [
+    'From: "billing@company.com" <attacker@evil-mailer.xyz>',
+    'Reply-To: wire@other-domain.net',
+    'Return-Path: <bounce@other-domain.net>',
+    'Subject: Urgent Invoice Overdue',
+    'Authentication-Results: mx.example.com; spf=fail; dkim=fail; dmarc=fail',
+    'Received: from mail.evil-mailer.xyz (198.51.100.42) by mx.example.com',
+    '',
+    'Please pay immediately at https://evil-login.zip/pay',
+  ].join('\r\n');
+  const res = analyzeEmailHeaders(eml);
+  assert.equal(res.verdict, 'Malicious');
+  assert.equal(res.spf, 'fail');
+  assert.equal(res.dkim, 'fail');
+  assert.equal(res.dmarc, 'fail');
+  assert.ok(res.relayIps.includes('198.51.100.42'));
+  assert.ok(res.extractedUrls.some((u) => u.startsWith('hxxps://')));
+  assert.ok(res.riskScore >= 60);
+});
+
+test('validateLlmAnalysis preserves custom providerLabel', async () => {
+  const sha = await computeSha256Hex('sample');
+  const out = validateLlmAnalysis(
+    {
+      classification: 'Suspicious',
+      confidenceScore: 77,
+      threatType: 'Test',
+      analysis: 'Analysis text',
+      indicators: [],
+      mitreTechniques: [],
+      recommendation: 'Monitor',
+    },
+    'sample',
+    sha,
+    'llama-3.3-70b-versatile',
+    'groq',
+  );
+  assert.equal(out.analysisSource, 'groq');
+  assert.equal(out.model, 'llama-3.3-70b-versatile');
 });

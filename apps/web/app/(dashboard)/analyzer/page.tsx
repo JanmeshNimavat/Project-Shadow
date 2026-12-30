@@ -12,6 +12,7 @@ import {
   type ArtifactType,
 } from '@repo/shared';
 import { useThreats } from '../../../hooks/useThreats';
+import { BatchTriagePanel } from '../../../components/BatchTriagePanel';
 
 const ARTIFACT_TYPES: ArtifactType[] = [
   'Web Link / Email',
@@ -34,6 +35,7 @@ export default function AnalyzerPage() {
     (isSignedIn ? 'Signed-in Analyst' : 'Guest Analyst');
   const { addThreat, preferences } = useThreats();
   const [artifactType, setArtifactType] = useState<ArtifactType>('Web Link / Email');
+  const [mode, setMode] = useState<'single' | 'batch'>('single');
   const [content, setContent] = useState('');
   const [fileMeta, setFileMeta] = useState<{
     name: string;
@@ -192,13 +194,42 @@ export default function AnalyzerPage() {
             Inspect URLs, emails, logs, or files with SHA-256 hashing, IOC extraction, and MITRE mapping.
           </p>
         </div>
-        {!isSignedIn && (
-          <Link href="/sign-in" className="ui-badge ui-badge-warning self-start sm:self-auto py-1 px-3">
-            Guest mode · Sign in for cloud AI →
-          </Link>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex p-1 rounded-[var(--radius-active)] bg-[var(--bg-input)] border border-[var(--border-main)] gap-1">
+            <button
+              type="button"
+              onClick={() => setMode('single')}
+              className={`h-7 px-3 rounded-[calc(var(--radius-active)-2px)] text-[12px] font-medium transition-colors ${
+                mode === 'single'
+                  ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-sm'
+                  : 'text-[var(--text-muted)]'
+              }`}
+            >
+              Single artifact
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('batch')}
+              className={`h-7 px-3 rounded-[calc(var(--radius-active)-2px)] text-[12px] font-medium transition-colors ${
+                mode === 'batch'
+                  ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-sm'
+                  : 'text-[var(--text-muted)]'
+              }`}
+            >
+              Batch triage
+            </button>
+          </div>
+          {!isSignedIn && (
+            <Link href="/sign-in" className="ui-badge ui-badge-warning py-1 px-3">
+              Guest mode · Sign in for cloud AI →
+            </Link>
+          )}
+        </div>
       </div>
 
+      {mode === 'batch' ? (
+        <BatchTriagePanel actorName={actorName} artifactType={artifactType} />
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Input */}
         <section className="ui-card flex flex-col">
@@ -316,12 +347,14 @@ export default function AnalyzerPage() {
             {report && (
               <span
                 className={
-                  report.analysisSource === 'nvidia-nim'
+                  report.analysisSource !== 'deterministic-local'
                     ? 'ui-badge ui-badge-info'
                     : 'ui-badge ui-badge-warning'
                 }
               >
-                {report.analysisSource === 'nvidia-nim' ? 'Cloud AI' : 'Local rules'}
+                {report.analysisSource !== 'deterministic-local'
+                  ? `Cloud AI (${report.analysisSource})`
+                  : 'Local rules'}
               </span>
             )}
           </div>
@@ -510,6 +543,7 @@ export default function AnalyzerPage() {
           </div>
         </section>
       </div>
+      )}
     </div>
   );
 }
